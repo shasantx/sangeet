@@ -150,8 +150,8 @@ public final class MainActivity extends AppCompatActivity {
 
         WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
         requestMaxDisplayRefreshRate();
-        getWindow().setStatusBarColor(0xFF0A0606);
-        getWindow().setNavigationBarColor(0xFF0A0606);
+        getWindow().setStatusBarColor(0xFF0F0F0F);
+        getWindow().setNavigationBarColor(0xFF0F0F0F);
         WindowInsetsControllerCompat insetsController =
                 WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         if (insetsController != null) {
@@ -160,9 +160,9 @@ public final class MainActivity extends AppCompatActivity {
         }
 
         rootContainer = new FrameLayout(this);
-        rootContainer.setBackgroundColor(0xFF0A0606);
+        rootContainer.setBackgroundColor(0xFF0F0F0F);
         webView = new WebView(this);
-        webView.setBackgroundColor(0xFF0A0606);
+        webView.setBackgroundColor(0xFF0F0F0F);
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         webView.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
         wasAudioPermissionGranted = hasAudioPermissionInternal();
@@ -538,7 +538,7 @@ public final class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void setSystemTheme(String theme) {
             final boolean isLight = "light".equalsIgnoreCase(theme);
-            final int bgColor = isLight ? 0xFFF6F4F1 : 0xFF0D0C0B;
+            final int bgColor = isLight ? 0xFFFFFFFF : 0xFF0F0F0F;
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 getWindow().setStatusBarColor(bgColor);

@@ -100,7 +100,7 @@ export function AppDownloadModal() {
       {showFloatingPrompt && !open && (
         <div
           role="region"
-          aria-label="Download Dhun native app"
+          aria-label="Download Sangeet native app"
           className={cn(
             "studio-enter fixed right-3 z-40 w-[min(340px,calc(100vw-24px))] rounded-2xl bg-encore-elevated/95 backdrop-blur-xl p-4 shadow-[var(--shadow-elevated)] md:bottom-24 md:right-4",
             hasTrack
@@ -115,7 +115,7 @@ export function AppDownloadModal() {
               </span>
               <div>
                 <p className="text-xs font-semibold text-encore-text">
-                  Get Dhun Native App
+                  Get Sangeet Native App
                 </p>
                 <p className="text-[11px] text-encore-subdued">
                   1-click offline downloads &amp; local music scan
@@ -170,7 +170,7 @@ export function AppDownloadModal() {
             onClick={(e) => e.stopPropagation()}
             className="studio-enter w-full max-w-md overflow-hidden rounded-2xl bg-encore-base shadow-[var(--shadow-elevated)]"
           >
-            <div className="relative bg-gradient-to-br from-encore-tinted via-encore-elevated to-encore-base p-6 pb-5 dark:from-[#4a0f17]/80 dark:via-encore-elevated/95 dark:to-encore-base">
+            <div className="relative border-b border-encore-hairline bg-encore-elevated p-6 pb-5">
               <button
                 type="button"
                 onClick={closeModal}
@@ -182,14 +182,14 @@ export function AppDownloadModal() {
 
               <div className="inline-flex items-center gap-1.5 rounded-full bg-encore-tinted px-3 py-1 text-[11px] font-semibold text-encore-accent">
                 <Sparkles className="h-3.5 w-3.5" />
-                Native Dhun Experience
+                Native Sangeet Experience
               </div>
 
               <h2
                 id="sangeet-app-modal-title"
                 className="mt-3 text-xl font-bold tracking-tight text-encore-text"
               >
-                Download Dhun App
+                Download Sangeet App
               </h2>
               <p className="mt-1.5 text-xs leading-relaxed text-encore-subdued">
                 {reason ||
@@ -239,7 +239,7 @@ export function AppDownloadModal() {
 
                 <a
                   href="/api/download/windows"
-                  download="Dhun.exe"
+                  download="Sangeet.exe"
                   onClick={closeModal}
                   className="flex min-h-[48px] w-full items-center justify-between rounded-2xl bg-encore-elevated/85 px-4 py-3 text-sm font-semibold text-encore-text shadow-[var(--shadow-elevated)] transition hover:bg-encore-elevated-highlight active:scale-[0.98]"
                 >

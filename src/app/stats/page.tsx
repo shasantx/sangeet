@@ -62,9 +62,9 @@ export default function StatsPage() {
     ctx.lineWidth = 2;
     ctx.strokeRect(56, 56, 968, 1238);
 
-    ctx.fillStyle = "#e2363e";
+    ctx.fillStyle = "#ff0033";
     ctx.font = "600 26px monospace";
-    ctx.fillText("Dhun listening summary", 96, 130);
+    ctx.fillText("Sangeet listening summary", 96, 130);
 
     ctx.fillStyle = "#fbfaf8";
     ctx.font = "600 72px system-ui, sans-serif";

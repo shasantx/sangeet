@@ -9,18 +9,18 @@ import { cn } from "@/lib/utils";
 import { setListeningContextFromText } from "@/store/listening-store";
 
 const GENRES = [
-  { id: "all", label: "For you", tint: "bg-gradient-to-br from-[#c41e2e] to-[#c41e2e]/70" },
-  { id: "music", label: "Pop & Rock", tint: "bg-gradient-to-br from-[#9b1c1c] to-[#9b1c1c]/70" },
+  { id: "all", label: "For you", tint: "bg-[#ff0000]" },
+  { id: "music", label: "Pop & Rock", tint: "bg-[#282828]" },
   {
     id: "desi",
     label: "Hindi, Nepali & Punjabi",
-    tint: "bg-gradient-to-br from-[#8f1d3b] to-[#8f1d3b]/70"
+    tint: "bg-[#181818]"
   },
-  { id: "chill", label: "Chill & Lo-Fi", tint: "bg-gradient-to-br from-[#b7791f] to-[#b7791f]/70" },
+  { id: "chill", label: "Chill & Lo-Fi", tint: "bg-[#282828]" },
   {
     id: "workout",
     label: "Workout & Energy",
-    tint: "bg-gradient-to-br from-[#c42a31] to-[#c42a31]/70"
+    tint: "bg-[#cc0000]"
   }
 ];
 

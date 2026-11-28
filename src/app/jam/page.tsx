@@ -35,7 +35,7 @@ function JamContent() {
     if (!shareUrl) return;
     try {
       if (navigator.share) {
-        await navigator.share({ title: "Join my Dhun Jam", text: `Jam code ${jam.code}`, url: shareUrl });
+        await navigator.share({ title: "Join my Sangeet Jam", text: `Jam code ${jam.code}`, url: shareUrl });
         return;
       }
     } catch {
@@ -57,6 +57,29 @@ function JamContent() {
           Listen together in real time. Everyone hears the same song at the same moment.
         </p>
       </header>
+
+      {!inJam && (
+        <section className={cn(card, "grid grid-cols-1 gap-3 sm:grid-cols-3")}>
+          <div>
+            <p className="text-xs font-semibold text-encore-accent">1. Real-time sync</p>
+            <p className="mt-1 text-xs text-encore-subdued">
+              Play, pause, and seek stay aligned across everyone&apos;s devices automatically.
+            </p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-encore-accent">2. Shared queue</p>
+            <p className="mt-1 text-xs text-encore-subdued">
+              Friends join with a 6-letter code or link and can add songs to the queue anytime.
+            </p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-encore-accent">3. Host control</p>
+            <p className="mt-1 text-xs text-encore-subdued">
+              Keep playback in your hands or let guests skip and control the room whenever you like.
+            </p>
+          </div>
+        </section>
+      )}
 
       {!configured && (
         <section className={card}>

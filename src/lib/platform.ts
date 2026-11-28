@@ -110,6 +110,9 @@ export interface SangeetDesktopBridge {
     bytes: Uint8Array
   ) => Promise<DesktopSaveResult>;
   openDownloadsFolder?: () => Promise<void>;
+  minimizeWindow?: () => Promise<void>;
+  toggleMaximizeWindow?: () => Promise<void>;
+  closeWindow?: () => Promise<void>;
 }
 
 declare global {
@@ -205,7 +208,10 @@ export function getWindowsBridge(): SangeetDesktopBridge | null {
           error?: string;
         }>("download_audio_track", { payload }),
       saveAudioBytes: saveAudioBytesVia(tauriInvoke),
-      openDownloadsFolder: () => tauriInvoke<void>("open_downloads_folder")
+      openDownloadsFolder: () => tauriInvoke<void>("open_downloads_folder"),
+      minimizeWindow: () => tauriInvoke<void>("window_minimize"),
+      toggleMaximizeWindow: () => tauriInvoke<void>("window_toggle_maximize"),
+      closeWindow: () => tauriInvoke<void>("window_close")
     };
   }
   return null;

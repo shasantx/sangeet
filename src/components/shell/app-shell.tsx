@@ -21,7 +21,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { usePlayerStore } from "@/store/player-store";
 import { useUIStore } from "@/store/ui-store";
 import { useHydrated } from "@/lib/use-hydrated";
-import { cn, pickHeroColor } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 const STANDALONE_ROUTES = new Set(["/", "/auth"]);
 
@@ -33,9 +33,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const hasTrack = Boolean(currentTrack);
 
   const isStandalone = STANDALONE_ROUTES.has(pathname);
-  const ambientColor = currentTrack
-    ? pickHeroColor(currentTrack.id)
-    : "#e2363e";
 
   return (
     <>
@@ -59,7 +56,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Suspense>
 
           {/* 3-panel Studio Desktop grid + mobile scroll canvas */}
-          <div className="relative z-10 flex min-h-0 flex-1 gap-2 px-0 sm:px-2">
+          <div className="relative z-10 flex min-h-0 flex-1 gap-2 px-0 sm:px-2 md:pb-2">
             {/* LeftSidebar offset below floating TopBar pill */}
             <div className="hidden h-full shrink-0 pt-[68px] md:flex">
               {hydrated ? (
@@ -69,23 +66,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </div>
 
-            {/* Main spans full height BEHIND floating TopBar & FloatingNav so artwork refracts through Liquid Glass */}
+            {/* Main spans full height BEHIND floating TopBar & FloatingNav, inset for curved screens */}
             <main
               className={cn(
-                "relative h-full min-w-0 flex-1 overflow-y-auto overscroll-contain bg-encore-base/70 sm:rounded-t-panel md:pb-2",
+                "relative h-full min-w-0 flex-1 overflow-y-auto overscroll-contain bg-encore-base/70 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] sm:rounded-panel md:pb-8",
                 hydrated && hasTrack ? "pb-44" : "pb-28"
               )}
             >
-              {/* Subtle dynamic album-art ambient glow (GPU static, transitions only on track change) */}
-              {hydrated && hasTrack && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 top-0 h-64 opacity-25 blur-3xl transition-colors duration-700"
-                  style={{
-                    background: `radial-gradient(ellipse 68% 82% at 50% 0%, ${ambientColor} 0%, transparent 75%)`
-                  }}
-                />
-              )}
               <div className="relative z-10 min-h-full pt-[68px]">
                 {children}
               </div>

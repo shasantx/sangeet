@@ -105,8 +105,16 @@ export default function SettingsPage() {
   const [displayName, setDisplayName] = useState(user?.name ?? "");
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [sectionTab, setSectionTab] = useState<
+    "all" | "general" | "audio" | "playback" | "storage"
+  >("all");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const importJsonRef = useRef<HTMLInputElement | null>(null);
+
+  const showGeneral = sectionTab === "all" || sectionTab === "general";
+  const showAudio = sectionTab === "all" || sectionTab === "audio";
+  const showPlayback = sectionTab === "all" || sectionTab === "playback";
+  const showStorage = sectionTab === "all" || sectionTab === "storage";
 
   useEffect(() => {
     void refreshOffline();
@@ -130,7 +138,7 @@ export default function SettingsPage() {
         `Imported ${res.addedLikes} liked songs and ${res.addedPlaylists} playlists.`
       );
     } catch {
-      showToast("Invalid Dhun JSON backup file", "error");
+      showToast("Invalid Sangeet JSON backup file", "error");
     }
     e.target.value = "";
   };
@@ -160,7 +168,7 @@ export default function SettingsPage() {
 
   const handleExportLibrary = () => {
     const payload = {
-      app: "Sangeet v2.3",
+      app: "Sangeet v3.0",
       exportedAt: new Date().toISOString(),
       likedTracks,
       playlists
@@ -178,6 +186,14 @@ export default function SettingsPage() {
     showToast("Library backup downloaded", "success");
   };
 
+  const SETTINGS_TABS = [
+    { id: "all", label: "All" },
+    { id: "general", label: "General" },
+    { id: "audio", label: "Audio & EQ" },
+    { id: "playback", label: "Playback" },
+    { id: "storage", label: "Library & Data" }
+  ] as const;
+
   return (
     <div className="studio-enter mx-auto max-w-3xl space-y-6 overflow-x-hidden p-4 pb-12 sm:p-6">
       <div>
@@ -185,8 +201,36 @@ export default function SettingsPage() {
           Settings
         </h1>
         <p className="mt-1 text-sm text-encore-subdued">
-          Manage appearance, 5-band equalizer, playback preferences, and backups
+          Manage appearance, audio effects, playback preferences, and backups
         </p>
+      </div>
+
+      {/* Section Tabs — jump cleanly between core & advanced settings */}
+      <div
+        role="tablist"
+        aria-label="Settings sections"
+        className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1"
+      >
+        {SETTINGS_TABS.map((tab) => {
+          const active = sectionTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setSectionTab(tab.id)}
+              className={cn(
+                "min-h-[44px] shrink-0 rounded-full px-4 text-xs font-semibold transition-colors duration-150",
+                active
+                  ? "btn-cobalt"
+                  : "bg-encore-elevated text-encore-subdued hover:bg-encore-elevated-highlight hover:text-encore-text"
+              )}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
       {statusMsg && (
@@ -195,7 +239,8 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {/* Appearance: Dark & Light Zentra Cobalt Theme */}
+      {/* Appearance */}
+      {showGeneral && (
       <section className="space-y-4 rounded-2xl bg-encore-elevated p-5 shadow-[var(--shadow-elevated)]">
         <div className="flex items-center gap-2.5">
           {theme === "dark" ? (
@@ -222,19 +267,19 @@ export default function SettingsPage() {
             }}
             aria-pressed={theme === "dark"}
             className={cn(
-              "flex min-h-[72px] items-center gap-3 rounded-2xl p-3.5 text-left transition-all duration-150",
+              "flex min-h-[72px] items-center gap-3 rounded-2xl p-3.5 text-left transition-colors duration-150",
               theme === "dark"
-                ? "bg-encore-tinted ring-2 ring-[#e2363e]/50"
+                ? "bg-encore-tinted ring-2 ring-encore-accent/55"
                 : "bg-encore-base hover:bg-encore-elevated-highlight"
             )}
           >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0d0c0b] text-[#e2363e]">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0f0f0f] text-[#ff0000]">
               <Moon className="h-5 w-5" />
             </span>
             <div>
               <p className="text-sm font-semibold text-encore-text">Dark</p>
               <p className="text-[11px] text-encore-subdued">
-                Charcoal &amp; red
+                YouTube Black (#0F0F0F) &amp; Red
               </p>
             </div>
           </button>
@@ -247,26 +292,28 @@ export default function SettingsPage() {
             }}
             aria-pressed={theme === "light"}
             className={cn(
-              "flex min-h-[72px] items-center gap-3 rounded-2xl p-3.5 text-left transition-all duration-150",
+              "flex min-h-[72px] items-center gap-3 rounded-2xl p-3.5 text-left transition-colors duration-150",
               theme === "light"
-                ? "bg-encore-tinted ring-2 ring-[#e2363e]/50"
+                ? "bg-encore-tinted ring-2 ring-encore-accent/55"
                 : "bg-encore-base hover:bg-encore-elevated-highlight"
             )}
           >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f6f4f1] text-[#c41e2e]">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f2f2f2] text-[#ff0000]">
               <Sun className="h-5 w-5" />
             </span>
             <div>
               <p className="text-sm font-semibold text-encore-text">Light</p>
               <p className="text-[11px] text-encore-subdued">
-                Paper &amp; red
+                Crisp White &amp; YouTube Red
               </p>
             </div>
           </button>
         </div>
       </section>
+      )}
 
       {/* Audio format: AAC (source-first, else on-device streaming transcode) or Original */}
+      {showAudio && (
       <section className="space-y-4 rounded-2xl bg-encore-elevated p-5 shadow-[var(--shadow-elevated)]">
         <div className="flex items-center gap-2.5">
           <FileAudio className="h-5 w-5 text-encore-accent" strokeWidth={1.6} />
@@ -311,7 +358,7 @@ export default function SettingsPage() {
               className={cn(
                 "flex min-h-[72px] flex-col justify-center rounded-2xl p-3.5 text-left transition-all duration-150",
                 audioFormat === opt.value
-                  ? "bg-encore-tinted ring-2 ring-[#e2363e]/50"
+                  ? "bg-encore-tinted ring-2 ring-encore-accent/55"
                   : "bg-encore-base hover:bg-encore-elevated-highlight"
               )}
             >
@@ -338,8 +385,10 @@ export default function SettingsPage() {
           </p>
         )}
       </section>
+      )}
 
       {/* Mood picks: on-device time-of-day listening model */}
+      {showGeneral && (
       <section className="space-y-4 rounded-2xl bg-encore-elevated p-5 shadow-[var(--shadow-elevated)]">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -405,8 +454,10 @@ export default function SettingsPage() {
           Clear listening history
         </button>
       </section>
+      )}
 
       {/* 5-Band Graphic Equalizer */}
+      {showAudio && (
       <section
         id="equalizer"
         className="space-y-4 rounded-2xl bg-encore-elevated p-5 shadow-[var(--shadow-elevated)]"
@@ -498,8 +549,10 @@ export default function SettingsPage() {
           })}
         </div>
       </section>
+      )}
 
       {/* Spatial sound: widening + crossfeed (+ room), or 8D, for headphones */}
+      {showAudio && (
       <section className="space-y-4 rounded-2xl bg-encore-elevated p-5 shadow-[var(--shadow-elevated)]">
         <div className="flex items-center gap-2.5">
           <Headphones className="h-5 w-5 text-encore-accent" strokeWidth={1.6} />
@@ -531,7 +584,7 @@ export default function SettingsPage() {
               className={cn(
                 "flex min-h-[64px] flex-col justify-center rounded-2xl p-3.5 text-left transition-all duration-150",
                 spatial === opt.value
-                  ? "bg-encore-tinted ring-2 ring-[#e2363e]/50"
+                  ? "bg-encore-tinted ring-2 ring-encore-accent/55"
                   : "bg-encore-base hover:bg-encore-elevated-highlight"
               )}
             >
@@ -558,7 +611,7 @@ export default function SettingsPage() {
                 className={cn(
                   "rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all duration-150",
                   eightDSpeed === opt.value
-                    ? "bg-encore-tinted text-encore-text ring-2 ring-[#e2363e]/50"
+                    ? "bg-encore-tinted text-encore-text ring-2 ring-encore-accent/55"
                     : "bg-encore-base text-encore-subdued hover:bg-encore-elevated-highlight"
                 )}
               >
@@ -568,8 +621,10 @@ export default function SettingsPage() {
           </div>
         )}
       </section>
+      )}
 
       {/* Profile */}
+      {showGeneral && (
       <section className="rounded-2xl bg-encore-elevated p-5 shadow-[var(--shadow-elevated)]">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -591,7 +646,7 @@ export default function SettingsPage() {
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
             placeholder="Your display name"
-            className="h-11 w-full min-w-0 rounded-full bg-encore-base px-4 text-sm text-encore-text outline-none placeholder:text-encore-muted focus:ring-2 focus:ring-[#e2363e]/50 sm:w-auto sm:min-w-[200px] sm:flex-1"
+            className="h-11 w-full min-w-0 rounded-full bg-encore-base px-4 text-sm text-encore-text outline-none placeholder:text-encore-muted focus:ring-2 focus:ring-encore-accent/55 sm:w-auto sm:min-w-[200px] sm:flex-1"
           />
           <button
             type="submit"
@@ -601,8 +656,10 @@ export default function SettingsPage() {
           </button>
         </form>
       </section>
+      )}
 
       {/* Playback Preferences (Sleep timer lives cleanly inside the Player UI) */}
+      {showPlayback && (
       <section className="space-y-4 rounded-2xl bg-encore-elevated p-5 shadow-[var(--shadow-elevated)]">
         <div className="flex items-center gap-2.5">
           <Radio className="h-5 w-5 text-encore-accent" strokeWidth={1.6} />
@@ -665,9 +722,10 @@ export default function SettingsPage() {
           </button>
         </div>
       </section>
+      )}
 
       {/* Local Audio & Device Scan (Native Android/Windows only; Web promotes native app) */}
-      {isNative ? (
+      {showStorage && (isNative ? (
         <section className="space-y-4 rounded-2xl bg-encore-elevated p-5 shadow-[var(--shadow-elevated)]">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
@@ -755,7 +813,7 @@ export default function SettingsPage() {
                 1-Click Downloads &amp; Device Music Scanner
               </p>
               <p className="text-xs text-encore-subdued">
-                Available in the native Dhun Android APK and Windows Rust app
+                Available in the native Sangeet Android APK and Windows Rust app
               </p>
             </div>
           </div>
@@ -768,9 +826,10 @@ export default function SettingsPage() {
             Get native app
           </button>
         </section>
-      )}
+      ))}
 
       {/* Library Backup & Reset */}
+      {showStorage && (
       <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-encore-elevated p-5 shadow-[var(--shadow-elevated)]">
         <div className="flex items-center gap-2.5">
           <ShieldCheck
@@ -799,7 +858,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => importJsonRef.current?.click()}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-encore-base px-4 text-xs font-semibold text-encore-text transition-colors hover:bg-encore-elevated-highlight"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-encore-base px-4 text-xs font-semibold text-encore-text transition-colors hover:bg-encore-elevated-highlight"
           >
             <Upload className="h-3.5 w-3.5" />
             Import JSON
@@ -807,7 +866,7 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={handleExportLibrary}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-encore-base px-4 text-xs font-semibold text-encore-text transition-colors hover:bg-encore-elevated-highlight"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-encore-base px-4 text-xs font-semibold text-encore-text transition-colors hover:bg-encore-elevated-highlight"
           >
             <Download className="h-3.5 w-3.5" />
             Export JSON
@@ -815,19 +874,20 @@ export default function SettingsPage() {
           <button
             type="button"
             onClick={() => setConfirmReset(true)}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#f87171]/15 px-4 text-xs font-semibold text-encore-negative transition-colors hover:bg-[#f87171]/25"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-encore-negative/15 px-4 text-xs font-semibold text-encore-negative transition-colors hover:bg-encore-negative/25"
           >
             <Trash2 className="h-3.5 w-3.5" />
             Reset data
           </button>
         </div>
       </section>
+      )}
 
       <SiteFooter compact />
 
       <ConfirmDialog
         open={confirmReset}
-        title="Reset all Dhun data?"
+        title="Reset all Sangeet data?"
         description="This will remove your liked songs, playlists, settings, cached lyrics, and offline audio from this browser. Export a JSON backup first if you want to keep your library."
         confirmLabel="Reset everything"
         onCancel={() => setConfirmReset(false)}

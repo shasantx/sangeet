@@ -128,7 +128,7 @@ export function TrackRow({
     setMenuOpen(false);
     if (isWeb) {
       openDownloadAppModal(
-        `1-click fast offline downloads are available in the Dhun Android APK and Windows Rust app.`
+        `1-click fast offline downloads are available in the Sangeet Android APK and Windows Rust app.`
       );
       return;
     }

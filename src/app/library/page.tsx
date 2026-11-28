@@ -110,6 +110,56 @@ export default function LibraryPage() {
         ))}
       </div>
 
+      {/* Guided New-Listener Setup (shown only when library is completely empty) */}
+      {likedTracks.length === 0 &&
+        playlists.length === 0 &&
+        recentlyPlayed.length === 0 && (
+          <section className="rounded-2xl bg-encore-elevated p-5 shadow-[var(--shadow-elevated)]">
+            <h2 className="text-base font-semibold text-encore-text">
+              Start your Sangeet library
+            </h2>
+            <p className="mt-1 text-xs text-encore-subdued">
+              Everything you like, save, or import stays organized here across your sessions.
+            </p>
+            <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              <Link
+                href="/explore"
+                className="flex min-h-[56px] flex-col justify-center rounded-xl bg-encore-base px-4 py-3 transition-colors hover:bg-encore-elevated-highlight"
+              >
+                <span className="text-xs font-semibold text-encore-accent">
+                  1. Explore &amp; play
+                </span>
+                <span className="mt-0.5 text-[11px] text-encore-subdued">
+                  Browse genres, moods &amp; trending tracks
+                </span>
+              </Link>
+              <button
+                type="button"
+                onClick={handleCreate}
+                className="flex min-h-[56px] flex-col justify-center rounded-xl bg-encore-base px-4 py-3 text-left transition-colors hover:bg-encore-elevated-highlight"
+              >
+                <span className="text-xs font-semibold text-encore-accent">
+                  2. Create a playlist
+                </span>
+                <span className="mt-0.5 text-[11px] text-encore-subdued">
+                  Group your favorite songs into custom mixes
+                </span>
+              </button>
+              <Link
+                href="/offline"
+                className="flex min-h-[56px] flex-col justify-center rounded-xl bg-encore-base px-4 py-3 transition-colors hover:bg-encore-elevated-highlight"
+              >
+                <span className="text-xs font-semibold text-encore-accent">
+                  3. Offline &amp; local
+                </span>
+                <span className="mt-0.5 text-[11px] text-encore-subdued">
+                  Save tracks or import audio from your device
+                </span>
+              </Link>
+            </div>
+          </section>
+        )}
+
       {/* Personal Collections with Song-Cover Mosaics */}
       {filter === "all" && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

@@ -1,6 +1,6 @@
 {
   "name": "sangeet",
-  "version": "2.3.0",
+  "version": "3.0.0",
   "license": "MIT",
   "author": "Shasant <https://github.com/shasantx>",
   "homepage": "https://sangeet.shasant.xyz",
@@ -9,7 +9,7 @@
     "url": "https://github.com/shasantx/sangeet.git"
   },
   "private": true,
-  "description": "Sangeet v2.3 — Free, open-source music discovery and streaming platform for Web, Android, and Windows (Rust).",
+  "description": "Sangeet v3.0 — Free, open-source music discovery and streaming platform for Web, Android, and Windows (Rust).",
   "main": "electron/main.js",
   "scripts": {
     "dev": "next dev",

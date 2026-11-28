@@ -3,12 +3,15 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     window::Color,
-    Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+    LogicalSize, Manager, Theme, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
+
+static MINI_MODE: AtomicBool = AtomicBool::new(false);
 
 const PROD_APP_URL: &str = "https://sangeet.shasant.xyz/home";
 const DEV_APP_URL: &str = "http://localhost:3000/home";
@@ -27,7 +30,7 @@ const DESKTOP_BRIDGE_INIT_SCRIPT: &str = r#"
   window.SangeetDesktop = {
     isNativeApp: () => true,
     platform: 'windows',
-    setSystemTheme: () => {},
+    setSystemTheme: (theme) => invoke('set_window_theme', { theme: String(theme || 'dark') }).catch(() => {}),
     scanLocalAudio: () => invoke('scan_local_audio'),
     downloadAudioTrack: (payload) => invoke('download_audio_track', { payload }),
     saveAudioBytes: (meta, bytes) => invoke('save_audio_bytes', bytes, {
@@ -36,7 +39,10 @@ const DESKTOP_BRIDGE_INIT_SCRIPT: &str = r#"
         'x-sangeet-filename': encodeURIComponent(meta.filename || '')
       }
     }),
-    openDownloadsFolder: () => invoke('open_downloads_folder')
+    openDownloadsFolder: () => invoke('open_downloads_folder'),
+    minimizeWindow: () => invoke('window_minimize'),
+    toggleMaximizeWindow: () => invoke('window_toggle_maximize'),
+    closeWindow: () => invoke('window_close')
   };
 })();
 "#;
@@ -369,6 +375,36 @@ fn save_audio_bytes(request: tauri::ipc::Request<'_>) -> DownloadResult {
 }
 
 #[tauri::command]
+fn set_window_theme(window: tauri::WebviewWindow, theme: String) {
+    let is_light = theme.eq_ignore_ascii_case("light");
+    let _ = window.set_theme(Some(if is_light { Theme::Light } else { Theme::Dark }));
+    let _ = window.set_background_color(Some(if is_light {
+        Color(255, 255, 255, 255)
+    } else {
+        Color(15, 15, 15, 255)
+    }));
+}
+
+#[tauri::command]
+fn window_minimize(window: tauri::WebviewWindow) {
+    let _ = window.minimize();
+}
+
+#[tauri::command]
+fn window_toggle_maximize(window: tauri::WebviewWindow) {
+    if window.is_maximized().unwrap_or(false) {
+        let _ = window.unmaximize();
+    } else {
+        let _ = window.maximize();
+    }
+}
+
+#[tauri::command]
+fn window_close(window: tauri::WebviewWindow) {
+    let _ = window.hide();
+}
+
+#[tauri::command]
 fn open_downloads_folder() {
     let dir = resolve_sangeet_music_dir();
     let _ = fs::create_dir_all(&dir);
@@ -430,6 +466,21 @@ fn trigger_web_control(app: &tauri::AppHandle, script: &str) {
     }
 }
 
+fn toggle_mini_player(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let next = !MINI_MODE.load(Ordering::Relaxed);
+        MINI_MODE.store(next, Ordering::Relaxed);
+        let _ = window.set_always_on_top(next);
+        if next {
+            let _ = window.set_size(LogicalSize::new(420.0, 680.0));
+        } else {
+            let _ = window.set_size(LogicalSize::new(1280.0, 820.0));
+        }
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
 fn show_main_window(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
@@ -452,6 +503,10 @@ fn main() {
             scan_local_audio,
             download_audio_track,
             save_audio_bytes,
+            set_window_theme,
+            window_minimize,
+            window_toggle_maximize,
+            window_close,
             open_downloads_folder
         ])
         .setup(move |app| {
@@ -460,10 +515,12 @@ fn main() {
                 "main",
                 WebviewUrl::External(app_url.clone()),
             )
-            .title("Dhun")
+            .title("Sangeet")
+            .decorations(false)
             .inner_size(1280.0, 820.0)
-            .min_inner_size(420.0, 620.0)
-            .background_color(Color(6, 9, 7, 255))
+            .min_inner_size(400.0, 600.0)
+            .background_color(Color(15, 15, 15, 255))
+            .theme(Some(Theme::Dark))
             .resizable(true)
             .center()
             .initialization_script(DESKTOP_BRIDGE_INIT_SCRIPT)
@@ -492,19 +549,21 @@ fn main() {
             });
 
             // Build native system tray menu for background playback control
-            let show_item = MenuItem::with_id(app, "show", "Open Dhun", true, None::<&str>)?;
+            let show_item = MenuItem::with_id(app, "show", "Open Sangeet", true, None::<&str>)?;
+            let mini_item = MenuItem::with_id(app, "mini_player", "Toggle Mini Player", true, None::<&str>)?;
             let sep1 = PredefinedMenuItem::separator(app)?;
             let play_pause_item =
                 MenuItem::with_id(app, "play_pause", "Play / Pause", true, None::<&str>)?;
             let next_item = MenuItem::with_id(app, "next", "Next Track", true, None::<&str>)?;
             let prev_item = MenuItem::with_id(app, "prev", "Previous Track", true, None::<&str>)?;
             let sep2 = PredefinedMenuItem::separator(app)?;
-            let quit_item = MenuItem::with_id(app, "quit", "Quit Dhun", true, None::<&str>)?;
+            let quit_item = MenuItem::with_id(app, "quit", "Quit Sangeet", true, None::<&str>)?;
 
             let tray_menu = Menu::with_items(
                 app,
                 &[
                     &show_item,
+                    &mini_item,
                     &sep1,
                     &play_pause_item,
                     &next_item,
@@ -515,11 +574,12 @@ fn main() {
             )?;
 
             let mut tray_builder = TrayIconBuilder::new()
-                .tooltip("Dhun — Music Studio")
+                .tooltip("Sangeet — Music Studio")
                 .menu(&tray_menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => show_main_window(app),
+                    "mini_player" => toggle_mini_player(app),
                     "play_pause" => trigger_web_control(
                         app,
                         "document.querySelector('[aria-label=\"Pause\"], [aria-label=\"Play\"]')?.click();",

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { LiquidGlass } from "glasskit-liquid-glass";
 import {
   BarChart3,
   Compass,
@@ -270,18 +271,29 @@ export function CommandPalette() {
       aria-modal="true"
       aria-label="Command Palette"
       onClick={() => setOpen(false)}
-      className="fixed inset-0 z-[90] flex items-start justify-center bg-black/70 px-3 pt-14 backdrop-blur-sm sm:px-4 sm:pt-20"
+      className={cn(
+        "fixed inset-0 z-[90] flex items-start justify-center bg-black/65 px-3 pt-14 backdrop-blur-sm sm:px-4 sm:pt-20",
+        theme === "dark" ? "stage-tone-dark" : "stage-tone-light"
+      )}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl overflow-hidden rounded-[20px] bg-encore-base/95 backdrop-blur-2xl shadow-[var(--shadow-elevated)]"
+        className="w-full max-w-xl"
       >
-        {/* Input */}
-        <div className="flex items-center gap-3 bg-encore-elevated/45 px-4 py-3.5">
-          <Search
-            className="h-4 w-4 shrink-0 text-encore-muted"
-            strokeWidth={1.6}
-          />
+        <LiquidGlass
+          radius={24}
+          bezelWidth={20}
+          refraction={0.88}
+          interactive={false}
+          variant={theme === "dark" ? "dark" : "clear"}
+          className="sangeet-glass-popover w-full"
+        >
+          {/* Spotlight Input */}
+          <div className="flex items-center gap-3 border-b border-encore-hairline px-5 py-4">
+            <Search
+              className="h-5 w-5 shrink-0 text-encore-subdued"
+              strokeWidth={1.8}
+            />
           <input
             ref={inputRef}
             type="text"
@@ -312,8 +324,8 @@ export function CommandPalette() {
                 }
               }
             }}
-            placeholder="Search songs, pages, or commands"
-            className="w-full bg-transparent text-sm text-encore-text placeholder:text-encore-muted outline-none"
+            placeholder="Search songs, artists, or commands..."
+            className="w-full bg-transparent text-base font-medium text-encore-text placeholder:text-encore-muted outline-none"
           />
           <button
             type="button"
@@ -330,12 +342,15 @@ export function CommandPalette() {
           {/* Instant Live Song Results */}
           {query.trim().length >= 2 && (
             <div>
-              <p className="mb-1.5 px-2 text-xs font-medium text-encore-muted">
-                {searching ? "Searching YouTube Music" : "Instant songs"}
-              </p>
+              <div className="mb-1.5 flex items-center justify-between px-2 text-xs font-medium text-encore-muted">
+                <span>{searching ? "Searching YouTube Music" : "Results"}</span>
+                {!searching && (
+                  <span className="font-mono tabular-nums">{songItems.length}</span>
+                )}
+              </div>
               {songItems.length > 0 ? (
                 <div className="space-y-0.5">
-                  {songItems.map((item) => {
+                  {songItems.map((item, songIdx) => {
                     const idx = indexOfItem(item.id);
                     const active = idx === activeIndex;
                     return (
@@ -345,17 +360,20 @@ export function CommandPalette() {
                         onMouseEnter={() => setActiveIndex(idx)}
                         onClick={item.run}
                         className={cn(
-                          "flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition",
+                          "flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors",
                           active
-                            ? "bg-encore-elevated-highlight"
-                            : "hover:bg-encore-elevated"
+                            ? "bg-encore-highlight"
+                            : "hover:bg-encore-hover"
                         )}
                       >
+                        <span className="w-5 shrink-0 text-center font-mono text-xs tabular-nums text-encore-muted">
+                          {songIdx + 1}
+                        </span>
                         <TrackArtwork
                           src={item.thumbnail}
                           trackId={item.trackId}
                           alt={item.label}
-                          className="h-10 w-10 shrink-0 rounded-lg"
+                          className="h-10 w-10 shrink-0 rounded-full"
                           iconClassName="h-4 w-4"
                         />
                         <div className="min-w-0 flex-1">
@@ -485,10 +503,11 @@ export function CommandPalette() {
           )}
         </div>
 
-        <div className="flex items-center justify-between bg-encore-elevated/45 px-4 py-2.5 text-xs text-encore-muted">
+        <div className="flex items-center justify-between border-t border-encore-hairline px-5 py-2.5 text-xs text-encore-muted">
           <span>↑↓ navigate • Enter select • Esc close</span>
           <kbd className="font-mono text-[11px]">Ctrl K</kbd>
         </div>
+        </LiquidGlass>
       </div>
     </div>
   );

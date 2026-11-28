@@ -57,7 +57,7 @@ export const useLibraryStore = create<LibraryState>()(
       playlists: [
         {
           id: "discover-mix",
-          name: "My Dhun Mix",
+          name: "My Sangeet Mix",
           description:
             "Your personal playlist — add any song to start building it.",
           tracks: [],

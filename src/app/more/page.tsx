@@ -130,9 +130,11 @@ export default function MoreHubPage() {
         />
       </button>
 
-      {/* Group 1: Curated Discovery (Explore lives in the top bar) */}
+      {/* Group 1: Discover & Social (Explore lives in the top bar) */}
       <section className="space-y-2">
-        <h2 className="px-1 text-xs font-medium text-encore-muted">Curated</h2>
+        <h2 className="px-1 text-xs font-medium text-encore-muted">
+          Discover &amp; social
+        </h2>
         <div className="divide-y divide-encore-hairline overflow-hidden rounded-2xl border border-encore-hairline bg-encore-elevated">
           <Link href="/made-for-you" className={rowBase}>
             <span className="flex items-center gap-3">
@@ -143,11 +145,18 @@ export default function MoreHubPage() {
           </Link>
 
           <Link href="/jam" className={rowBase}>
-            <span className="flex items-center gap-3">
-              <Users className="h-4 w-4 text-encore-accent" strokeWidth={1.6} />
-              <span className="text-sm text-encore-text">Jam · listen together</span>
+            <span className="flex min-w-0 items-center gap-3">
+              <Users className="h-4 w-4 shrink-0 text-encore-accent" strokeWidth={1.6} />
+              <span className="min-w-0">
+                <span className="block truncate text-sm text-encore-text">
+                  Jam · listen together
+                </span>
+                <span className="block truncate text-xs text-encore-subdued">
+                  Sync playback and share a live queue with friends
+                </span>
+              </span>
             </span>
-            <ChevronRight className="h-4 w-4 text-encore-muted" strokeWidth={1.5} />
+            <ChevronRight className="h-4 w-4 shrink-0 text-encore-muted" strokeWidth={1.5} />
           </Link>
 
           <Link href="/new-releases" className={rowBase}>
@@ -193,7 +202,7 @@ export default function MoreHubPage() {
 
             <a
               href="/api/download/windows"
-              download="Dhun.exe"
+              download="Sangeet.exe"
               className={rowBase}
             >
               <span className="flex items-center gap-3">

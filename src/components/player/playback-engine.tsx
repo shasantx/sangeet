@@ -56,6 +56,8 @@ export function PlaybackEngine() {
   const lastLoadNonceRef = useRef<number>(-1);
   const lastTrackLoadAtRef = useRef<number>(0);
   const lastUserPlayToggleAtRef = useRef<number>(0);
+  const spuriousPauseCountRef = useRef<number>(0);
+  const lastSpuriousPauseAtRef = useRef<number>(0);
   const androidSyncedTrackIdRef = useRef<string | null>(null);
   const aacSourceRef = useRef<PreparedAudioSource | null>(null);
   const [audioFormat] = useAudioFormat();
@@ -541,10 +543,11 @@ export function PlaybackEngine() {
               const cur = playerRef.current?.getCurrentTime?.() ?? 0;
               store.setProgress(cur, dur);
             } else if (event.data === YTState.PAUSED) {
-              // CRITICAL FIX: Ignore transient PAUSED emitted by YouTube during loadVideoById transitions
+              // Ignore transient PAUSED emitted by YouTube during loadVideoById or route/nav-pill reflows
               const fresh = usePlayerStore.getState();
+              const now = Date.now();
               if (
-                Date.now() < loadGraceUntilRef.current ||
+                now < loadGraceUntilRef.current ||
                 !hasEnteredPlayingRef.current
               ) {
                 if (fresh.isPlaying) {
@@ -553,6 +556,21 @@ export function PlaybackEngine() {
                   } catch {}
                 }
                 return;
+              }
+              // Because the YouTube IFrame is hidden & pointer-events-none, a user cannot click pause inside it.
+              // If store.isPlaying is still true, auto-recover spurious browser/layout pauses during navigation.
+              if (fresh.isPlaying) {
+                if (now - lastSpuriousPauseAtRef.current > 3000) {
+                  spuriousPauseCountRef.current = 0;
+                }
+                if (spuriousPauseCountRef.current < 2) {
+                  spuriousPauseCountRef.current += 1;
+                  lastSpuriousPauseAtRef.current = now;
+                  try {
+                    playerRef.current?.playVideo?.();
+                  } catch {}
+                  return;
+                }
               }
               fresh.setIsBuffering(false);
               if (fresh.isPlaying) fresh.setIsPlaying(false);
@@ -651,13 +669,20 @@ export function PlaybackEngine() {
     const next = nextQueuedTrack;
     if (!next?.streamUrl || next.offlineId || next.localUrl) return;
     const url = next.streamUrl;
-    const timer = window.setTimeout(() => prefetchStreamHead(url), 4000);
+    const timer = window.setTimeout(() => prefetchStreamHead(url), 800);
     return () => window.clearTimeout(timer);
   }, [audioFormat, nextQueuedTrack]);
 
   // Load new track (Android ExoPlayer, IndexedDB offline, local Blob, Audius stream, or YouTube audio)
   useEffect(() => {
     if (!currentTrack) return;
+    // Never reload or interrupt playback when navigating routes or if the same track reference updates
+    if (
+      loadedVideoIdRef.current === currentTrack.id &&
+      lastLoadNonceRef.current === trackLoadNonce
+    ) {
+      return;
+    }
     const reqId = ++loadRequestIdRef.current;
     lastLoadNonceRef.current = trackLoadNonce;
     lastTrackLoadAtRef.current = Date.now();
@@ -937,7 +962,7 @@ export function PlaybackEngine() {
         navigator.mediaSession.metadata = new MediaMetadata({
           title: currentTrack.title,
           artist: currentTrack.artist,
-          album: currentTrack.album || "Dhun",
+          album: currentTrack.album || "Sangeet",
           artwork: [
             { src: currentTrack.thumbnail, sizes: "512x512", type: "image/jpeg" }
           ]
@@ -962,7 +987,7 @@ export function PlaybackEngine() {
       }
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentTrack, trackLoadNonce]);
+  }, [currentTrack?.id, trackLoadNonce]);
 
   // Play / Pause sync (respects load grace period and avoids double-triggering on track switch)
   useEffect(() => {

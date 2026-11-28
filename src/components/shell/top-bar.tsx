@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { LiquidGlass } from "glasskit-liquid-glass";
+import {
+  GlassButton,
+  GlassIconButton,
+  LiquidGlass
+} from "glasskit-liquid-glass";
 import {
   ChevronLeft,
   ChevronRight,
@@ -11,11 +15,15 @@ import {
   Compass,
   Download,
   Home,
+  Library,
   LogOut,
+  Minus,
   Moon,
   Play,
   Plus,
+  Radio,
   Search,
+  Square,
   Sun,
   User,
   X
@@ -28,7 +36,7 @@ import { useAuthStore } from "@/store/auth-store";
 import { useLibraryStore } from "@/store/library-store";
 import { usePlayerStore } from "@/store/player-store";
 import { useUIStore } from "@/store/ui-store";
-import { usePlatform } from "@/lib/platform";
+import { getWindowsBridge, usePlatform } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 
 export function TopBar() {
@@ -49,7 +57,7 @@ export function TopBar() {
   const toggleTheme = useUIStore((s) => s.toggleTheme);
   const openDownloadAppModal = useUIStore((s) => s.openDownloadAppModal);
 
-  const { isWeb } = usePlatform();
+  const { isWeb, isWindows } = usePlatform();
 
   const recentSearches = useLibraryStore((s) => s.recentSearches);
   const addRecentSearch = useLibraryStore((s) => s.addRecentSearch);
@@ -224,76 +232,143 @@ export function TopBar() {
 
   return (
     <header
+      data-tauri-drag-region
       className={cn(
-        "sangeet-glass-navbar fixed inset-x-0 top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-2 bg-gradient-to-b from-encore-shell/95 via-encore-shell/80 to-transparent px-2.5 select-none sm:px-4",
+        "sangeet-glass-navbar fixed inset-x-0 top-0 z-30 flex min-h-16 shrink-0 items-center justify-between gap-2 bg-encore-shell/90 pl-[max(14px,env(safe-area-inset-left))] pr-[max(14px,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] select-none sm:px-4",
         theme === "dark" ? "stage-tone-dark" : "stage-tone-light"
       )}
     >
-      {/* Left: Brand + History nav (borderless, floating outside glass pill) */}
-      <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
-        <Link
-          href="/home"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-encore-text transition-opacity duration-150 hover:opacity-90 md:w-auto md:gap-2 md:px-2"
-          title="Dhun"
-        >
-          <SangeetLogo className="h-8 w-8" />
-          <span className="hidden text-[15px] font-semibold tracking-tight text-encore-text md:inline">
-            Dhun
-          </span>
-        </Link>
-
-        <div className="hidden items-center gap-1 sm:flex">
+      {/* Left: Brand + Mobile Back (on secondary pages) + Desktop Back/Forward Pill */}
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        {pathname !== "/home" && (
           <button
             type="button"
             onClick={() => router.back()}
             aria-label="Go back"
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-encore-base/80 text-encore-text backdrop-blur-xl transition-colors duration-150 hover:bg-encore-elevated"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-encore-elevated text-encore-text transition-colors hover:bg-encore-highlight active:scale-95 sm:hidden"
           >
-            <ChevronLeft className="h-4 w-4" strokeWidth={1.8} />
+            <ChevronLeft className="h-5 w-5" strokeWidth={2} />
           </button>
-          <button
-            type="button"
-            onClick={() => router.forward()}
-            aria-label="Go forward"
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-encore-base/80 text-encore-text backdrop-blur-xl transition-colors duration-150 hover:bg-encore-elevated"
+        )}
+        <Link
+          href="/home"
+          className={cn(
+            "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-encore-text transition-opacity duration-150 hover:opacity-90 md:w-auto md:gap-2 md:px-2",
+            pathname !== "/home" && "hidden sm:flex"
+          )}
+          title="Sangeet"
+        >
+          <SangeetLogo className="h-8 w-8" />
+          <span className="hidden text-[15px] font-semibold tracking-tight text-encore-text md:inline">
+            Sangeet
+          </span>
+        </Link>
+
+        <div className="hidden sm:block">
+          <LiquidGlass
+            radius={999}
+            bezelWidth={18}
+            refraction={0.85}
+            interactive
+            variant={theme === "dark" ? "dark" : "clear"}
+            className="h-11"
           >
-            <ChevronRight className="h-4 w-4" strokeWidth={1.8} />
-          </button>
+            <div className="flex h-full items-center gap-0.5 p-1">
+              <button
+                type="button"
+                onClick={() => router.back()}
+                aria-label="Go back"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-encore-subdued transition-colors duration-150 hover:bg-encore-hover hover:text-encore-text active:scale-95"
+              >
+                <ChevronLeft className="h-4 w-4" strokeWidth={1.9} />
+              </button>
+              <span aria-hidden="true" className="h-4 w-px bg-encore-hairline" />
+              <button
+                type="button"
+                onClick={() => router.forward()}
+                aria-label="Go forward"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-encore-subdued transition-colors duration-150 hover:bg-encore-hover hover:text-encore-text active:scale-95"
+              >
+                <ChevronRight className="h-4 w-4" strokeWidth={1.9} />
+              </button>
+            </div>
+          </LiquidGlass>
         </div>
       </div>
 
-      {/* Center: Compact Liquid Glass Navigation & Search Capsule */}
+      {/* Center: Desktop Spotlight Search Orb + Segmented Nav Pill (matches desktop ref) / Mobile Search Capsule */}
       <div
         ref={searchWrapRef}
-        className="min-w-0 flex-1 max-w-[540px]"
+        className="flex min-w-0 flex-1 items-center justify-center gap-2 max-w-[560px]"
       >
-        <LiquidGlass
-          radius={999}
-          bezelWidth={20}
-          interactive
-          renderMode="css"
-          variant={theme === "dark" ? "dark" : "clear"}
-          className="sangeet-topbar-glass h-11 sm:h-[52px]"
-        >
-          <div className="flex h-full w-full min-w-0 items-center gap-0.5 px-1 sm:gap-1 sm:p-1">
-            <Link
-              href="/home"
-              aria-label="Home"
-              aria-current={pathname === "/home" ? "page" : undefined}
-              className={cn(
-                "hidden h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors duration-150 sm:flex",
-                pathname === "/home"
-                  ? "bg-encore-tinted text-encore-accent"
-                  : "text-encore-subdued hover:bg-white/10 hover:text-encore-text"
-              )}
-            >
-              <Home className="h-4 w-4" strokeWidth={1.75} />
-            </Link>
+        {/* Desktop (md+): Segmented Liquid Glass Nav Pill (left) + Detached Search Glass Orb (right) */}
+        <div className="hidden items-center gap-2 md:flex">
+          <LiquidGlass
+            radius={999}
+            bezelWidth={20}
+            refraction={0.88}
+            interactive
+            variant={theme === "dark" ? "dark" : "clear"}
+            className="h-11"
+          >
+            <nav aria-label="Primary" className="flex h-full items-center gap-0.5 p-1">
+              {[
+                { href: "/home", label: "Home", icon: Home, spin: false },
+                { href: "/explore", label: "Explore", icon: Compass, spin: true },
+                { href: "/library", label: "My Library", icon: Library, spin: false },
+                { href: "/jam", label: "Jam", icon: Radio, spin: false }
+              ].map((item) => {
+                const Icon = item.icon;
+                const active =
+                  item.href === "/home"
+                    ? pathname === "/home"
+                    : pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "group flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors duration-150",
+                      active
+                        ? "bg-encore-highlight text-encore-text"
+                        : "text-encore-subdued hover:text-encore-text"
+                    )}
+                  >
+                    <Icon
+                      className={cn(
+                        "sangeet-nav-icon h-3.5 w-3.5",
+                        item.spin && "sangeet-icon-spin",
+                        active ? "text-encore-accent" : "text-current"
+                      )}
+                      strokeWidth={1.9}
+                    />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          </LiquidGlass>
 
-            <form onSubmit={handleSubmit} className="relative min-w-0 flex-1">
+          <GlassIconButton
+            aria-label="Search (Ctrl+K)"
+            title="Search (Ctrl+K or /)"
+            variant={theme === "dark" ? "dark" : "clear"}
+            onClick={() =>
+              window.dispatchEvent(new Event("sangeet:open-command"))
+            }
+          >
+            <Search className="h-4 w-4" strokeWidth={1.9} />
+          </GlassIconButton>
+        </div>
+
+        {/* Mobile (< md): Clean Static Shasant-Portfolio Search Pill (no Liquid Glass on Android/mobile) */}
+        <div className="w-full md:hidden">
+          <div className="h-11 flex-1 rounded-full border border-encore-hairline bg-encore-elevated shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-colors focus-within:border-encore-accent/55">
+            <form onSubmit={handleSubmit} className="relative flex h-full w-full min-w-0 items-center">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-encore-subdued/80"
-                strokeWidth={1.75}
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-encore-subdued"
+                strokeWidth={1.85}
               />
               <input
                 ref={inputRef}
@@ -316,13 +391,13 @@ export function TopBar() {
                     inputRef.current?.blur();
                   }
                 }}
-                placeholder="Search..."
+                placeholder="Search songs, artists..."
                 className={cn(
-                  "h-10 w-full min-w-0 border-0 bg-transparent pl-9 text-sm text-encore-text placeholder:text-encore-muted outline-none dark:placeholder:text-encore-subdued/75 sm:h-11",
-                  query ? "pr-10" : "pr-2.5 xl:pr-14"
+                  "h-11 w-full min-w-0 border-0 bg-transparent pl-10 text-sm text-encore-text placeholder:text-encore-muted outline-none",
+                  query ? "pr-10" : "pr-3"
                 )}
               />
-              {query ? (
+              {query && (
                 <button
                   type="button"
                   onClick={() => {
@@ -332,103 +407,68 @@ export function TopBar() {
                     inputRef.current?.focus();
                   }}
                   aria-label="Clear search"
-                  className="absolute right-0.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-encore-muted transition-colors hover:text-encore-text"
+                  className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-encore-muted transition-colors hover:bg-encore-hover hover:text-encore-text"
                 >
-                  <X className="h-4 w-4" strokeWidth={1.7} />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() =>
-                    window.dispatchEvent(new Event("sangeet:open-command"))
-                  }
-                  title="Command palette (Ctrl+K)"
-                  className="hidden xl:inline-flex absolute right-1.5 top-1/2 -translate-y-1/2 items-center rounded-md bg-encore-base/55 px-1.5 py-0.5 font-mono text-[10px] font-medium text-encore-muted transition-colors hover:text-encore-accent"
-                >
-                  Ctrl K
+                  <X className="h-4 w-4" strokeWidth={1.8} />
                 </button>
               )}
             </form>
-
-            <Link
-              href="/explore"
-              title="Explore genres & moods"
-              aria-label="Explore"
-              aria-current={pathname === "/explore" ? "page" : undefined}
-              className={cn(
-                "hidden h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors duration-150 sm:flex",
-                pathname === "/explore"
-                  ? "bg-encore-tinted text-encore-accent"
-                  : "text-encore-subdued hover:bg-white/10 hover:text-encore-text"
-              )}
-            >
-              <Compass className="h-4 w-4" strokeWidth={1.75} />
-            </Link>
           </div>
-        </LiquidGlass>
+        </div>
       </div>
 
-      {/* Right: Web-only Get App, Mobile Explore, Theme Toggle, Profile Menu */}
+      {/* Right: Jam, Get App GlassButton, Mobile Explore, Theme Orb, Profile */}
       <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
         <JamIndicator />
         {isWeb && (
-          <button
-            type="button"
-            onClick={() =>
-              openDownloadAppModal(
-                "Get 1-click offline downloads & local music scanning with Dhun for Android and Windows."
-              )
-            }
-            title="Download Android APK or Windows App"
-            className="btn-cobalt hidden h-11 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold lg:inline-flex"
-          >
-            <Download className="h-3.5 w-3.5" strokeWidth={2} />
-            <span>Get App</span>
-          </button>
+          <div className="hidden lg:block">
+            <GlassButton
+              variant="prominent"
+              icon={<Download className="h-3.5 w-3.5" strokeWidth={2} />}
+              onClick={() =>
+                openDownloadAppModal(
+                  "Get 1-click offline downloads & local music scanning with Sangeet for Android and Windows."
+                )
+              }
+            >
+              Get App
+            </GlassButton>
+          </div>
         )}
 
         <Link
           href="/explore"
-          title="Explore genres & moods"
           aria-label="Explore"
+          title="Explore genres & moods"
           aria-current={pathname === "/explore" ? "page" : undefined}
           className={cn(
-            "flex h-11 w-11 shrink-0 items-center justify-center rounded-full backdrop-blur-xl transition-colors duration-150 sm:hidden",
+            "dhun-glass-orb flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors duration-150 sm:hidden",
             pathname === "/explore"
-              ? "bg-encore-base/90 text-encore-accent ring-1 ring-encore-accent/40"
-              : "bg-encore-base/80 text-encore-text hover:bg-encore-elevated"
+              ? "bg-encore-accent text-white"
+              : "text-encore-text"
           )}
         >
-          <Compass className="h-4 w-4" strokeWidth={1.75} />
+          <Compass className="h-4 w-4" strokeWidth={1.85} />
         </Link>
 
-        <button
-          type="button"
-          onClick={toggleTheme}
+        <GlassIconButton
           aria-label={
-            theme === "dark"
-              ? "Switch to light theme"
-              : "Switch to dark theme"
+            theme === "dark" ? "Switch to light theme" : "Switch to dark theme"
           }
           title={
             theme === "dark"
               ? "Switch to light theme (T)"
               : "Switch to dark theme (T)"
           }
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-encore-base/80 text-encore-accent backdrop-blur-xl transition-all duration-200 hover:bg-encore-elevated active:scale-90"
+          variant={theme === "dark" ? "dark" : "clear"}
+          onClick={toggleTheme}
         >
           {theme === "dark" ? (
-            <Sun
-              className="h-4 w-4 transition-transform duration-300"
-              strokeWidth={1.8}
-            />
+            <Sun className="h-4 w-4" strokeWidth={1.85} />
           ) : (
-            <Moon
-              className="h-4 w-4 transition-transform duration-300"
-              strokeWidth={1.8}
-            />
+            <Moon className="h-4 w-4" strokeWidth={1.85} />
           )}
-        </button>
+        </GlassIconButton>
 
         <button
           ref={profileTriggerRef}
@@ -436,7 +476,7 @@ export function TopBar() {
           onClick={() => setProfileOpen((o) => !o)}
           aria-expanded={profileOpen}
           aria-label="Profile menu"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-encore-base/80 text-xs font-medium text-encore-text backdrop-blur-xl transition-colors duration-150 hover:bg-encore-elevated sm:w-auto sm:gap-2.5 sm:pl-1.5 sm:pr-4"
+          className="dhun-glass-orb flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xs font-medium text-encore-text transition-colors hover:bg-encore-highlight sm:w-auto sm:gap-2 sm:pl-1.5 sm:pr-3"
         >
           {user?.avatar ? (
             <img
@@ -449,10 +489,52 @@ export function TopBar() {
               <User className="h-4 w-4" strokeWidth={1.7} />
             </span>
           )}
-          <span className="hidden max-w-[128px] truncate sm:inline">
+          <span className="hidden max-w-[84px] truncate sm:inline lg:max-w-[104px]">
             {profileLabel}
           </span>
         </button>
+
+        {/* Curved Smooth Desktop Window Controls (always visible on Windows, including 420px mini-player) */}
+        {isWindows && (
+          <LiquidGlass
+            radius={999}
+            bezelWidth={18}
+            refraction={0.85}
+            interactive
+            variant={theme === "dark" ? "dark" : "clear"}
+            className="ml-1 flex h-11 shrink-0"
+          >
+            <div className="flex h-full items-center gap-0.5 p-1">
+              <button
+                type="button"
+                aria-label="Minimize window"
+                title="Minimize"
+                onClick={() => void getWindowsBridge()?.minimizeWindow?.()}
+                className="flex h-9 w-9 items-center justify-center rounded-full text-encore-subdued transition-colors duration-150 hover:bg-encore-hover hover:text-encore-text"
+              >
+                <Minus className="h-3.5 w-3.5" strokeWidth={2} />
+              </button>
+              <button
+                type="button"
+                aria-label="Maximize or restore window"
+                title="Maximize"
+                onClick={() => void getWindowsBridge()?.toggleMaximizeWindow?.()}
+                className="flex h-9 w-9 items-center justify-center rounded-full text-encore-subdued transition-colors duration-150 hover:bg-encore-hover hover:text-encore-text"
+              >
+                <Square className="h-3 w-3" strokeWidth={2} />
+              </button>
+              <button
+                type="button"
+                aria-label="Close to tray"
+                title="Close to tray"
+                onClick={() => void getWindowsBridge()?.closeWindow?.()}
+                className="flex h-9 w-9 items-center justify-center rounded-full text-encore-subdued transition-colors duration-150 hover:bg-[#ff0000] hover:text-white"
+              >
+                <X className="h-4 w-4" strokeWidth={2} />
+              </button>
+            </div>
+          </LiquidGlass>
+        )}
       </div>
 
       {/* Search Suggestions Popover (Liquid Glass frosted card) */}
@@ -463,12 +545,12 @@ export function TopBar() {
           className="absolute left-2.5 right-2.5 top-[68px] z-50 mx-auto max-w-[540px]"
         >
           <LiquidGlass
-            radius={20}
-            bezelWidth={18}
+            radius={22}
+            bezelWidth={20}
+            refraction={0.9}
             interactive
-            renderMode="css"
             variant={theme === "dark" ? "dark" : "clear"}
-            className="sangeet-topbar-glass"
+            className="sangeet-topbar-glass sangeet-glass-popover"
           >
             <div className="p-1.5">
               {isShowingSuggestions ? (
@@ -489,8 +571,8 @@ export function TopBar() {
                       className={cn(
                         "flex min-h-[44px] w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left transition-colors duration-150",
                         activeIndex === idx
-                          ? "bg-white/10 dark:bg-white/10"
-                          : "hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08]"
+                          ? "bg-encore-tinted/80"
+                          : "hover:bg-encore-hover"
                       )}
                     >
                       <TrackArtwork
@@ -542,8 +624,8 @@ export function TopBar() {
                       className={cn(
                         "flex min-h-[44px] w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left text-xs text-encore-text transition-colors duration-150",
                         activeIndex === idx
-                          ? "bg-slate-900/[0.08] dark:bg-white/10"
-                          : "hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08]"
+                          ? "bg-encore-tinted/80"
+                          : "hover:bg-encore-hover"
                       )}
                     >
                       <Clock
@@ -567,12 +649,12 @@ export function TopBar() {
           className="absolute right-2.5 top-[68px] z-50 w-64 sm:right-4"
         >
           <LiquidGlass
-            radius={22}
-            bezelWidth={18}
+            radius={24}
+            bezelWidth={20}
+            refraction={0.9}
             interactive
-            renderMode="css"
             variant={theme === "dark" ? "dark" : "clear"}
-            className="sangeet-topbar-glass"
+            className="sangeet-topbar-glass sangeet-glass-popover"
           >
             <div className="p-2">
               <div className="px-2.5 py-2">
@@ -591,7 +673,7 @@ export function TopBar() {
                     closeProfile();
                     window.dispatchEvent(new Event("sangeet:create-playlist"));
                   }}
-                  className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-2.5 text-left text-xs font-semibold text-encore-accent transition-colors hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08]"
+                  className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-2.5 text-left text-xs font-semibold text-encore-accent transition-colors hover:bg-encore-hover"
                 >
                   <Plus className="h-4 w-4 shrink-0" strokeWidth={2} />
                   <span>Create playlist</span>
@@ -599,14 +681,14 @@ export function TopBar() {
                 <Link
                   href="/stats"
                   onClick={closeProfile}
-                  className="flex min-h-[44px] items-center rounded-xl px-2.5 text-xs font-medium text-encore-text transition-colors hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08]"
+                  className="flex min-h-[44px] items-center rounded-xl px-2.5 text-xs font-medium text-encore-text transition-colors hover:bg-encore-hover"
                 >
                   Listening stats
                 </Link>
                 <Link
                   href="/settings"
                   onClick={closeProfile}
-                  className="flex min-h-[44px] items-center rounded-xl px-2.5 text-xs text-encore-subdued transition-colors hover:bg-slate-900/[0.06] hover:text-encore-text dark:hover:bg-white/[0.08]"
+                  className="flex min-h-[44px] items-center rounded-xl px-2.5 text-xs text-encore-subdued transition-colors hover:bg-encore-hover hover:text-encore-text"
                 >
                   Settings &amp; Equalizer
                 </Link>
@@ -615,7 +697,7 @@ export function TopBar() {
                   onClick={() => {
                     toggleTheme();
                   }}
-                  className="flex min-h-[44px] w-full items-center justify-between rounded-xl px-2.5 text-left text-xs text-encore-subdued transition-colors hover:bg-slate-900/[0.06] hover:text-encore-text dark:hover:bg-white/[0.08]"
+                  className="flex min-h-[44px] w-full items-center justify-between rounded-xl px-2.5 text-left text-xs text-encore-subdued transition-colors hover:bg-encore-hover hover:text-encore-text"
                 >
                   <span>Appearance</span>
                   <span className="inline-flex items-center gap-1 rounded-full bg-encore-tinted px-2.5 py-0.5 text-[11px] font-semibold capitalize text-encore-accent">
@@ -628,7 +710,7 @@ export function TopBar() {
                     closeProfile();
                     window.dispatchEvent(new Event("sangeet:open-shortcuts"));
                   }}
-                  className="flex min-h-[44px] w-full items-center justify-between rounded-xl px-2.5 text-left text-xs text-encore-subdued transition-colors hover:bg-slate-900/[0.06] hover:text-encore-text dark:hover:bg-white/[0.08]"
+                  className="flex min-h-[44px] w-full items-center justify-between rounded-xl px-2.5 text-left text-xs text-encore-subdued transition-colors hover:bg-encore-hover hover:text-encore-text"
                 >
                   <span>Keyboard shortcuts</span>
                   <kbd className="font-mono text-[10px] text-encore-muted">?</kbd>
@@ -637,7 +719,7 @@ export function TopBar() {
                   <Link
                     href="/"
                     onClick={closeProfile}
-                    className="flex min-h-[44px] items-center rounded-xl px-2.5 text-xs text-encore-subdued transition-colors hover:bg-slate-900/[0.06] hover:text-encore-text dark:hover:bg-white/[0.08]"
+                    className="flex min-h-[44px] items-center rounded-xl px-2.5 text-xs text-encore-subdued transition-colors hover:bg-encore-hover hover:text-encore-text"
                   >
                     Overview page
                   </Link>
@@ -652,7 +734,7 @@ export function TopBar() {
                     await logout();
                     router.push("/auth");
                   }}
-                  className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-2.5 text-left text-xs font-medium text-encore-negative transition-colors hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08]"
+                  className="flex min-h-[44px] w-full items-center gap-2 rounded-xl px-2.5 text-left text-xs font-medium text-encore-negative transition-colors hover:bg-encore-hover"
                 >
                   <LogOut className="h-3.5 w-3.5" strokeWidth={1.6} />
                   Sign out
@@ -661,7 +743,7 @@ export function TopBar() {
                 <Link
                   href="/auth"
                   onClick={closeProfile}
-                  className="flex min-h-[44px] items-center rounded-xl px-2.5 text-xs font-semibold text-encore-accent transition-colors hover:bg-slate-900/[0.06] dark:hover:bg-white/[0.08]"
+                  className="flex min-h-[44px] items-center rounded-xl px-2.5 text-xs font-semibold text-encore-accent transition-colors hover:bg-encore-hover"
                 >
                   Sign in
                 </Link>

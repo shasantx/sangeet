@@ -8,15 +8,15 @@ interface SangeetLogoProps {
 }
 
 /**
- * Dhun app mark (a lowercase "d" whose bowl is a record). Component name kept for existing imports.
+ * Sangeet app mark (YouTube Red & Obsidian fluid wave with geometric "S").
  */
 export function SangeetLogo({
   className = "h-8 w-8",
-  alt = "Dhun"
+  alt = "Sangeet"
 }: SangeetLogoProps) {
   return (
     <img
-      src="/brand/sangeet-logo.png?v=3"
+      src="/brand/sangeet-logo.png?v=4"
       alt={alt}
       draggable={false}
       className={cn(

@@ -87,7 +87,7 @@ function AuthContent() {
           className="inline-flex h-10 items-center gap-2 rounded-full px-3 text-sm font-medium text-encore-subdued transition-colors duration-150 hover:bg-encore-hover hover:text-encore-text"
         >
           <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
-          <span>{isNative ? "Back to Home" : "Back to Dhun"}</span>
+          <span>{isNative ? "Back to Home" : "Back to Sangeet"}</span>
         </Link>
 
         <button
@@ -120,7 +120,7 @@ function AuthContent() {
           <div className="flex flex-col items-center text-center">
             <SangeetLogo className="h-12 w-12 shadow-[var(--shadow-elevated)]" />
             <h1 className="mt-5 text-2xl font-semibold tracking-[-0.025em] text-encore-text sm:text-[28px]">
-              Welcome to Dhun
+              Welcome to Sangeet
             </h1>
             <p className="mt-2 max-w-[300px] text-sm leading-6 text-encore-subdued">
               Stream ad-free audio, read synced lyrics, and keep your music

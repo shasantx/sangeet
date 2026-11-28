@@ -461,9 +461,10 @@ test("Zentra Cobalt-Obsidian theme, floating LiquidGlass refraction, and securit
     path.join(ROOT, "src/app/globals.css"),
     "utf8"
   );
-  assert.match(cssSrc, /#e2363e/);
+  assert.match(cssSrc, /#ff0000/);
   assert.match(cssSrc, /\.btn-cobalt/);
   assert.match(cssSrc, /\.zentra-aurora-mesh/);
+  assert.match(cssSrc, /prefers-reduced-transparency/);
 
   const shellSrc = fs.readFileSync(
     path.join(ROOT, "src/components/shell/app-shell.tsx"),
@@ -476,7 +477,8 @@ test("Zentra Cobalt-Obsidian theme, floating LiquidGlass refraction, and securit
     path.join(ROOT, "src/components/shell/top-bar.tsx"),
     "utf8"
   );
-  assert.match(topBarSrc, /renderMode="css"/);
+  assert.match(topBarSrc, /<LiquidGlass/);
+  assert.match(topBarSrc, /refraction=/);
 
   const homeRouteSrc = fs.readFileSync(
     path.join(ROOT, "src/app/api/music/home/route.ts"),

@@ -10,7 +10,7 @@
     <application
         android:allowBackup="false"
         android:hardwareAccelerated="true"
-        android:label="Dhun"
+        android:label="Sangeet"
         android:icon="@drawable/sangeet_icon"
         android:roundIcon="@drawable/sangeet_icon"
         android:theme="@style/AppTheme"

@@ -10,8 +10,8 @@ android {
         applicationId 'xyz.shasant.sangeet'
         minSdk 24
         targetSdk 35
-        versionCode 22
-        versionName '2.4.0'
+        versionCode 30
+        versionName '3.0.0'
     }
 
     // Release builds are signed with ONE permanent key (kept in GitHub Secrets, never in git).

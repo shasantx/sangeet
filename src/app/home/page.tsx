@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Heart, ListCheck, ListPlus, Pause, Play } from "lucide-react";
+import { ChevronRight, HardDrive, Heart, History, ListCheck, ListMusic, ListPlus, Pause, Play, Users } from "lucide-react";
 import type { HomeShelf, Track } from "@/types/music";
+import { ArtworkMosaic } from "@/components/music/artwork-mosaic";
 import { MediaCard } from "@/components/music/media-card";
 import { MediaShelf } from "@/components/music/media-shelf";
 import { MoodShelf } from "@/components/music/mood-shelf";
@@ -38,6 +39,7 @@ export default function HomePage() {
 
   const recentlyPlayed = useLibraryStore((s) => s.recentlyPlayed);
   const likedTracks = useLibraryStore((s) => s.likedTracks);
+  const playlists = useLibraryStore((s) => s.playlists);
   const toggleLike = useLibraryStore((s) => s.toggleLike);
   const showToast = useToastStore((s) => s.showToast);
 
@@ -174,6 +176,138 @@ export default function HomePage() {
       </div>
 
       <div className="studio-enter space-y-8 px-4 pt-5 sm:px-6">
+        {/* Spotify-style Compact 2x3 Quick-Access Grid (Liked, Recent, Offline, Playlists) */}
+        <section aria-label="Jump back in">
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
+            <Link
+              href="/liked"
+              className="group relative flex h-14 items-center gap-3 overflow-hidden rounded-xl bg-encore-elevated/80 pr-3 transition-colors duration-150 hover:bg-encore-elevated-highlight"
+            >
+              <ArtworkMosaic
+                tracks={likedTracks}
+                alt="Liked songs"
+                accent="mint"
+                icon={<Heart className="h-4 w-4 fill-white text-white" strokeWidth={1.6} />}
+                className="h-14 w-14 shrink-0"
+              />
+              <span className="min-w-0 flex-1 truncate text-xs font-semibold text-encore-text sm:text-sm">
+                Liked songs
+              </span>
+              {likedTracks.length > 0 && (
+                <span
+                  role="button"
+                  tabIndex={-1}
+                  aria-label="Play Liked songs"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    playTrack(likedTracks[0], likedTracks);
+                  }}
+                  className="btn-cobalt hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-white opacity-0 shadow-md transition-[opacity,transform] duration-150 group-hover:opacity-100 sm:flex"
+                >
+                  <Play className="h-3.5 w-3.5 translate-x-0.5 fill-current" />
+                </span>
+              )}
+            </Link>
+
+            <Link
+              href="/recently-played"
+              className="group relative flex h-14 items-center gap-3 overflow-hidden rounded-xl bg-encore-elevated/80 pr-3 transition-colors duration-150 hover:bg-encore-elevated-highlight"
+            >
+              <ArtworkMosaic
+                tracks={recentlyPlayed}
+                alt="Recently played"
+                accent="indigo"
+                icon={<History className="h-4 w-4 text-white" strokeWidth={1.6} />}
+                className="h-14 w-14 shrink-0"
+              />
+              <span className="min-w-0 flex-1 truncate text-xs font-semibold text-encore-text sm:text-sm">
+                Recently played
+              </span>
+              {recentlyPlayed.length > 0 && (
+                <span
+                  role="button"
+                  tabIndex={-1}
+                  aria-label="Play Recently played"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    playTrack(recentlyPlayed[0], recentlyPlayed);
+                  }}
+                  className="btn-cobalt hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-white opacity-0 shadow-md transition-[opacity,transform] duration-150 group-hover:opacity-100 sm:flex"
+                >
+                  <Play className="h-3.5 w-3.5 translate-x-0.5 fill-current" />
+                </span>
+              )}
+            </Link>
+
+            <Link
+              href="/offline"
+              className="group relative flex h-14 items-center gap-3 overflow-hidden rounded-xl bg-encore-elevated/80 pr-3 transition-colors duration-150 hover:bg-encore-elevated-highlight"
+            >
+              <ArtworkMosaic
+                tracks={[]}
+                alt="Offline & local"
+                accent="forest"
+                icon={<HardDrive className="h-4 w-4 text-white" strokeWidth={1.6} />}
+                className="h-14 w-14 shrink-0"
+              />
+              <span className="min-w-0 flex-1 truncate text-xs font-semibold text-encore-text sm:text-sm">
+                Offline &amp; local
+              </span>
+            </Link>
+
+            {playlists.length === 0 && (
+              <Link
+                href="/jam"
+                className="group relative flex h-14 items-center gap-3 overflow-hidden rounded-xl bg-encore-elevated/80 pr-3 transition-colors duration-150 hover:bg-encore-elevated-highlight"
+              >
+                <ArtworkMosaic
+                  tracks={[]}
+                  alt="Jam together"
+                  accent="indigo"
+                  icon={<Users className="h-4 w-4 text-white" strokeWidth={1.6} />}
+                  className="h-14 w-14 shrink-0"
+                />
+                <span className="min-w-0 flex-1 truncate text-xs font-semibold text-encore-text sm:text-sm">
+                  Jam together
+                </span>
+              </Link>
+            )}
+
+            {playlists.slice(0, 3).map((pl) => (
+              <Link
+                key={pl.id}
+                href={`/playlist/${pl.id}`}
+                className="group relative flex h-14 items-center gap-3 overflow-hidden rounded-xl bg-encore-elevated/80 pr-3 transition-colors duration-150 hover:bg-encore-elevated-highlight"
+              >
+                <ArtworkMosaic
+                  tracks={pl.tracks}
+                  cover={pl.cover}
+                  alt={pl.name}
+                  icon={<ListMusic className="h-4 w-4 text-white" strokeWidth={1.6} />}
+                  className="h-14 w-14 shrink-0"
+                />
+                <span className="min-w-0 flex-1 truncate text-xs font-semibold text-encore-text sm:text-sm">
+                  {pl.name}
+                </span>
+                {pl.tracks.length > 0 && (
+                  <span
+                    role="button"
+                    tabIndex={-1}
+                    aria-label={`Play ${pl.name}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      playTrack(pl.tracks[0], pl.tracks);
+                    }}
+                    className="btn-cobalt hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-white opacity-0 shadow-md transition-[opacity,transform] duration-150 group-hover:opacity-100 sm:flex"
+                  >
+                    <Play className="h-3.5 w-3.5 translate-x-0.5 fill-current" />
+                  </span>
+                )}
+              </Link>
+            ))}
+          </div>
+        </section>
+
         {/* YouTube Music-Style Quick Picks (4 stacked rows per swipeable column) */}
         <section>
           <div className="mb-4 flex items-end justify-between gap-4">

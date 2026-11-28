@@ -60,7 +60,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           CURRENT_TAG="android-build-${{ github.run_number }}"
-          TITLE="Dhun Android · build ${{ github.run_number }}"
+          TITLE="Sangeet v3.0 Android · build ${{ github.run_number }}"
           FILE="android/app/build/outputs/apk/release/sangeet-android.apk"
           if gh release view "$CURRENT_TAG" >/dev/null 2>&1; then
             gh release upload "$CURRENT_TAG" "$FILE" --clobber

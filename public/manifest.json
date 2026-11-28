@@ -1,13 +1,13 @@
 {
-  "name": "Dhun — Music Player",
-  "short_name": "Dhun",
+  "name": "Sangeet — Music Player",
+  "short_name": "Sangeet",
   "description": "Free, open-source music discovery and streaming player with synced lyrics, SponsorBlock, and local audio.",
   "start_url": "/home",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#0d0c0b",
-  "theme_color": "#0d0c0b",
+  "background_color": "#0f0f0f",
+  "theme_color": "#0f0f0f",
   "categories": ["music", "entertainment"],
   "icons": [
     {

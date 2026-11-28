@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   Download,
+  GripVertical,
   Heart,
   ListMusic,
   Loader2,
@@ -15,6 +16,8 @@ import {
   Play,
   Repeat,
   Repeat1,
+  RotateCcw,
+  RotateCw,
   Shuffle,
   SkipBack,
   SkipForward,
@@ -51,8 +54,42 @@ type GestureAxis = "none" | "vertical" | "horizontal";
 type SwipePhase = "idle" | "exiting" | "entering";
 
 export function FullscreenPlayer() {
-  const { isWeb } = usePlatform();
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const onOpen = () => setOpen(true);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === "f" || e.key === "F") {
+        if (usePlayerStore.getState().currentTrack) {
+          setOpen((v) => !v);
+        }
+      }
+    };
+    window.addEventListener("sangeet:open-fullscreen", onOpen);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("sangeet:open-fullscreen", onOpen);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  if (!open) return null;
+  return <FullscreenPlayerInner onClosed={() => setOpen(false)} />;
+}
+
+function FullscreenPlayerInner({ onClosed }: { onClosed: () => void }) {
+  const { isWeb } = usePlatform();
+  const [open, setOpen] = useState(true);
   const [entered, setEntered] = useState(false);
   const [mobileTab, setMobileTab] = useState<MobileTab>("player");
   const [rightTab, setRightTab] = useState<RightTab>("lyrics");
@@ -72,6 +109,29 @@ export function FullscreenPlayer() {
   const dismissTimerRef = useRef<number | null>(null);
   const swipeTimerRef = useRef<number | null>(null);
   const swipeRafRef = useRef<number | null>(null);
+  const [seekFlash, setSeekFlash] = useState<"back" | "forward" | null>(null);
+  const seekFlashTimerRef = useRef<number | null>(null);
+  const lastTapRef = useRef<{ time: number; side: "back" | "forward" } | null>(
+    null
+  );
+
+  const triggerDoubleSeek = useCallback((side: "back" | "forward") => {
+    const state = usePlayerStore.getState();
+    const maxDur =
+      state.duration > 0 ? state.duration : state.currentTrack?.duration || 0;
+    const nextPos =
+      side === "back"
+        ? Math.max(0, state.currentTime - 5)
+        : Math.min(maxDur, state.currentTime + 5);
+    state.requestSeek(nextPos);
+    setSeekFlash(side);
+    if (seekFlashTimerRef.current) {
+      window.clearTimeout(seekFlashTimerRef.current);
+    }
+    seekFlashTimerRef.current = window.setTimeout(() => {
+      setSeekFlash(null);
+    }, 550);
+  }, []);
   const gestureAxisRef = useRef<GestureAxis>("none");
   const dragRef = useRef({
     active: false,
@@ -112,6 +172,9 @@ export function FullscreenPlayer() {
   const setSleepAtTrackEnd = usePlayerStore((s) => s.setSleepAtTrackEnd);
   const playTrack = usePlayerStore((s) => s.playTrack);
   const removeFromQueue = usePlayerStore((s) => s.removeFromQueue);
+  const moveQueueItem = usePlayerStore((s) => s.moveQueueItem);
+  const [dragQueueIdx, setDragQueueIdx] = useState<number | null>(null);
+  const [overQueueIdx, setOverQueueIdx] = useState<number | null>(null);
 
   const likedTracks = useLibraryStore((s) => s.likedTracks);
   const toggleLike = useLibraryStore((s) => s.toggleLike);
@@ -156,8 +219,9 @@ export function FullscreenPlayer() {
       setEntered(false);
       setDragY(0);
       dismissTimerRef.current = null;
+      onClosed();
     }, 260);
-  }, [clearSwipeTimers]);
+  }, [clearSwipeTimers, onClosed]);
 
   useEffect(() => {
     return () => {
@@ -206,24 +270,8 @@ export function FullscreenPlayer() {
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      if (e.key === "f" || e.key === "F") {
-        if (usePlayerStore.getState().currentTrack) {
-          setOpen((v) => !v);
-        }
-      } else if (e.key === "Escape") {
-        setOpen((prev) => {
-          if (prev) dismissAnimated();
-          return prev;
-        });
+      if (e.key === "Escape") {
+        dismissAnimated();
       }
     };
     window.addEventListener("sangeet:open-fullscreen", onOpen);
@@ -250,7 +298,7 @@ export function FullscreenPlayer() {
       clearSwipeTimers();
       setIsSwipingX(false);
       setSwipePhase("exiting");
-      setSwipeX(direction === "next" ? -320 : 320);
+      setSwipeX(direction === "next" ? -340 : 340);
 
       swipeTimerRef.current = window.setTimeout(() => {
         if (direction === "next") {
@@ -259,7 +307,7 @@ export function FullscreenPlayer() {
           prevTrack();
         }
         setSwipePhase("entering");
-        setSwipeX(direction === "next" ? 44 : -44);
+        setSwipeX(direction === "next" ? 110 : -110);
 
         swipeRafRef.current = window.requestAnimationFrame(() => {
           swipeRafRef.current = window.requestAnimationFrame(() => {
@@ -269,7 +317,7 @@ export function FullscreenPlayer() {
           });
         });
         swipeTimerRef.current = null;
-      }, 180);
+      }, 130);
     },
     [clearSwipeTimers, nextTrack, prevTrack]
   );
@@ -345,6 +393,9 @@ export function FullscreenPlayer() {
         if (dy > 0 && atTop) {
           gestureAxisRef.current = "vertical";
           setIsDragging(true);
+        } else if (dy < 0 && !state.innerScrollEl) {
+          gestureAxisRef.current = "vertical";
+          setIsDragging(true);
         } else {
           state.active = false;
           return;
@@ -360,11 +411,15 @@ export function FullscreenPlayer() {
     }
 
     if (gestureAxisRef.current === "vertical") {
-      const clampedY = Math.max(0, dy);
-      state.lastY = clampedY;
-      setDragY(clampedY);
+      state.lastY = dy;
+      if (dy > 0) {
+        // When inside Queue/Lyrics tab, damp dragY so pulling down returns to Player instead of sliding whole sheet off-screen
+        setDragY(mobileTab !== "player" ? Math.min(64, dy * 0.22) : dy);
+      } else {
+        setDragY(0);
+      }
     }
-  }, []);
+  }, [mobileTab]);
 
   const endGesture = useCallback(() => {
     const state = dragRef.current;
@@ -380,9 +435,9 @@ export function FullscreenPlayer() {
 
     if (axis === "horizontal") {
       const vx = finalX / elapsed;
-      if (finalX < -72 || (finalX < -28 && vx < -0.55)) {
+      if (finalX < -54 || (finalX < -22 && vx < -0.4)) {
         commitTrackSwipe("next");
-      } else if (finalX > 72 || (finalX > 28 && vx > 0.55)) {
+      } else if (finalX > 54 || (finalX > 22 && vx > 0.4)) {
         commitTrackSwipe("prev");
       } else {
         setIsSwipingX(false);
@@ -393,14 +448,42 @@ export function FullscreenPlayer() {
 
     if (axis === "vertical") {
       const vy = finalY / elapsed;
-      if (finalY > 105 || vy > 0.55) {
-        dismissAnimated();
+      if (finalY > 75 || vy > 0.45) {
+        if (mobileTab !== "player") {
+          setIsDragging(false);
+          setDragY(0);
+          setMobileTab("player");
+        } else if (finalY > 105 || vy > 0.55) {
+          dismissAnimated();
+        } else {
+          setIsDragging(false);
+          setDragY(0);
+        }
+      } else if (finalY < -55 || vy < -0.4) {
+        setIsDragging(false);
+        setDragY(0);
+        setRightTab("queue");
+        if (mobileTab === "player") setMobileTab("queue");
       } else {
         setIsDragging(false);
         setDragY(0);
       }
     }
-  }, [commitTrackSwipe, dismissAnimated]);
+  }, [commitTrackSwipe, dismissAnimated, mobileTab]);
+
+  // Safety guard: never leave mouse drag stuck if pointer is released outside window or window blurs
+  useEffect(() => {
+    if (!open) return;
+    const cancelStuckDrag = () => endGesture();
+    window.addEventListener("pointerup", cancelStuckDrag);
+    window.addEventListener("pointercancel", cancelStuckDrag);
+    window.addEventListener("blur", cancelStuckDrag);
+    return () => {
+      window.removeEventListener("pointerup", cancelStuckDrag);
+      window.removeEventListener("pointercancel", cancelStuckDrag);
+      window.removeEventListener("blur", cancelStuckDrag);
+    };
+  }, [open, endGesture]);
 
   if (!open || !currentTrack) return null;
 
@@ -475,7 +558,7 @@ export function FullscreenPlayer() {
     if (isWeb) {
       dismissAnimated();
       openDownloadAppModal(
-        `Download "${currentTrack.title}" in 1 click using the Dhun Android APK or Windows Rust app.`
+        `Download "${currentTrack.title}" in 1 click using the Sangeet Android APK or Windows Rust app.`
       );
       return;
     }
@@ -521,7 +604,7 @@ export function FullscreenPlayer() {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Dhun Cinema Mode"
+        aria-label="Sangeet Cinema Mode"
         onTouchStart={(e) => {
           const t = e.touches[0];
           if (t) startGesture(t.clientX, t.clientY, e.target, false);
@@ -538,6 +621,10 @@ export function FullscreenPlayer() {
         }}
         onPointerMove={(e) => {
           if (e.pointerType === "touch") return;
+          if (e.pointerType === "mouse" && e.buttons === 0) {
+            if (dragRef.current.active) endGesture();
+            return;
+          }
           moveGesture(e.clientX, e.clientY);
         }}
         onPointerUp={(e) => {
@@ -548,6 +635,11 @@ export function FullscreenPlayer() {
           if (e.pointerType === "touch") return;
           endGesture();
         }}
+        onPointerLeave={(e) => {
+          if (e.pointerType === "mouse" && e.buttons === 0 && dragRef.current.active) {
+            endGesture();
+          }
+        }}
         className="fixed inset-0 z-[95] flex flex-col overflow-hidden text-white will-change-transform"
         style={{
           transform: sheetTransform,
@@ -556,34 +648,14 @@ export function FullscreenPlayer() {
           transition: isDragging
             ? "none"
             : "transform 280ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 280ms ease, opacity 260ms ease",
-          backgroundColor: "#0a0908"
+          backgroundColor: "#0f0f0f"
         }}
       >
-        {/* Deep atmospheric radial cobalt-indigo-obsidian backdrop */}
+        {/* Clean flat YouTube Black player backdrop */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden"
-        >
-          <TrackArtwork
-            src={currentTrack.thumbnail}
-            trackId={currentTrack.id}
-            alt=""
-            loading="eager"
-            className="h-full w-full scale-125 opacity-[0.2] blur-3xl saturate-150"
-          />
-          <div
-            className="absolute inset-0"
-            style={{
-              background: `radial-gradient(ellipse 84% 64% at 28% 24%, rgba(82, 14, 22, 0.88) 0%, rgba(20, 8, 9, 0.94) 55%, rgba(8, 4, 4, 0.99) 100%)`
-            }}
-          />
-          <div
-            className="absolute inset-0 opacity-35"
-            style={{
-              background: `radial-gradient(circle at 26% 28%, ${bg}55 0%, transparent 58%)`
-            }}
-          />
-        </div>
+          className="pointer-events-none absolute inset-0 bg-[#0f0f0f]"
+        />
 
         {/* Top Bar & Mobile Drag Handle */}
         <header
@@ -605,7 +677,7 @@ export function FullscreenPlayer() {
             <div className="flex items-center gap-2.5">
               <SangeetLogo className="h-8 w-8" />
               <span className="hidden text-sm font-bold tracking-tight text-white/90 sm:inline">
-                Dhun Cinema
+                Sangeet Cinema
               </span>
               <FormatBadge />
             </div>
@@ -666,34 +738,58 @@ export function FullscreenPlayer() {
               mobileTab !== "player" && "hidden lg:flex"
             )}
           >
-            {/* Swipeable Artwork Stage with Soft Ambient Aura & Directional Indicator */}
+            {/* Swipeable Artwork Stage — Double-click / Double-tap left (-5s) or right (+5s) like YouTube */}
             <div
               data-artwork-stage
               onDragStart={(e) => e.preventDefault()}
-              className="relative mx-auto w-full max-w-[300px] cursor-grab select-none touch-pan-y active:cursor-grabbing sm:max-w-[360px] lg:max-w-[380px]"
+              onDoubleClick={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                const side =
+                  e.clientX - rect.left < rect.width / 2 ? "back" : "forward";
+                triggerDoubleSeek(side);
+              }}
+              onTouchEnd={(e) => {
+                const t = e.changedTouches[0];
+                if (!t) return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                const side =
+                  t.clientX - rect.left < rect.width / 2 ? "back" : "forward";
+                const now = performance.now();
+                if (
+                  lastTapRef.current &&
+                  lastTapRef.current.side === side &&
+                  now - lastTapRef.current.time < 300
+                ) {
+                  lastTapRef.current = null;
+                  triggerDoubleSeek(side);
+                } else {
+                  lastTapRef.current = { time: now, side };
+                }
+              }}
+              className="relative mx-auto w-full max-w-[260px] cursor-grab select-none touch-pan-y active:cursor-grabbing sm:max-w-[300px] lg:max-w-[310px] xl:max-w-[340px]"
             >
-              {/* Soft ambient aura glow behind the album artwork */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -inset-5 -z-10 overflow-hidden rounded-[36px] blur-3xl saturate-150"
-                style={{
-                  transform: `translate3d(${(swipeX * 0.45).toFixed(1)}px, 10px, 0) scale(0.94)`,
-                  opacity:
-                    swipePhase === "exiting" || swipePhase === "entering"
-                      ? 0.1
-                      : Number((0.52 * artworkOpacity).toFixed(3)),
-                  transition: artworkTransition
-                }}
-              >
-                <TrackArtwork
-                  src={currentTrack.thumbnail}
-                  trackId={currentTrack.id}
-                  alt=""
-                  loading="eager"
-                  className="h-full w-full"
-                />
-              </div>
-
+              {/* YouTube-style double-tap / double-click -5s / +5s feedback overlay */}
+              {seekFlash && (
+                <div
+                  aria-live="polite"
+                  className={cn(
+                    "pointer-events-none absolute top-1/2 z-30 flex -translate-y-1/2 items-center gap-1.5 rounded-full bg-black/75 px-4 py-2 text-xs font-bold text-white backdrop-blur-md",
+                    seekFlash === "back" ? "left-4" : "right-4"
+                  )}
+                >
+                  {seekFlash === "back" ? (
+                    <>
+                      <RotateCcw className="h-4 w-4 text-encore-accent" />
+                      <span>-5s</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>+5s</span>
+                      <RotateCw className="h-4 w-4 text-encore-accent" />
+                    </>
+                  )}
+                </div>
+              )}
               {/* Floating directional swipe indicators */}
               {swipeX < -24 && swipePhase !== "entering" && (
                 <div
@@ -701,7 +797,7 @@ export function FullscreenPlayer() {
                   className={cn(
                     "pointer-events-none absolute right-2 top-1/2 z-20 flex -translate-y-1/2 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold shadow-[var(--shadow-elevated)] backdrop-blur-xl transition-colors duration-150",
                     swipeX <= -72
-                      ? "bg-[#e2363e]/90 text-white"
+                      ? "bg-encore-accent text-white"
                       : "bg-[#181716]/85 text-white/90"
                   )}
                   style={{ opacity: swipeIndicatorOpacity }}
@@ -717,7 +813,7 @@ export function FullscreenPlayer() {
                   className={cn(
                     "pointer-events-none absolute left-2 top-1/2 z-20 flex -translate-y-1/2 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold shadow-[var(--shadow-elevated)] backdrop-blur-xl transition-colors duration-150",
                     swipeX >= 72
-                      ? "bg-[#e2363e]/90 text-white"
+                      ? "bg-encore-accent text-white"
                       : "bg-[#181716]/85 text-white/90"
                   )}
                   style={{ opacity: swipeIndicatorOpacity }}
@@ -767,7 +863,7 @@ export function FullscreenPlayer() {
                   className={cn(
                     "h-5 w-5 transition-colors",
                     isLiked
-                      ? "fill-[#d6a648] text-[#d6a648]"
+                      ? "fill-encore-accent text-encore-accent"
                       : "text-white/75 hover:text-white"
                   )}
                 />
@@ -779,7 +875,7 @@ export function FullscreenPlayer() {
               <div className="group relative flex h-5 items-center">
                 <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.18] transition-[height] duration-150 group-hover:h-1.5">
                   <div
-                    className="h-full rounded-full bg-white transition-colors group-hover:bg-[#d6a648]"
+                    className="h-full rounded-full bg-white transition-colors group-hover:bg-encore-accent"
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>
@@ -811,7 +907,7 @@ export function FullscreenPlayer() {
               </div>
             </div>
 
-            {/* Crisp Transport Controls — zero messy outer halos */}
+            {/* Crisp 5-Button Transport Controls (Double-click/tap artwork left/right for ±5s) */}
             <div className="mt-3 flex w-full max-w-[380px] items-center justify-between lg:mx-auto">
               <button
                 type="button"
@@ -819,7 +915,7 @@ export function FullscreenPlayer() {
                 aria-label="Shuffle"
                 className={cn(
                   "flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/[0.08] active:scale-90",
-                  shuffle ? "text-[#d6a648]" : "text-white/65 hover:text-white"
+                  shuffle ? "text-encore-accent" : "text-white/65 hover:text-white"
                 )}
               >
                 <Shuffle className="h-5 w-5" />
@@ -861,7 +957,7 @@ export function FullscreenPlayer() {
                 className={cn(
                   "flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/[0.08] active:scale-90",
                   repeat !== "off"
-                    ? "text-[#d6a648]"
+                    ? "text-encore-accent"
                     : "text-white/65 hover:text-white"
                 )}
               >
@@ -935,7 +1031,7 @@ export function FullscreenPlayer() {
                   className={cn(
                     "inline-flex min-h-[42px] items-center gap-2 rounded-full px-4 py-2 text-xs font-medium transition-colors",
                     hasSleepTimer
-                      ? "bg-[#e2363e]/25 text-[#d6a648]"
+                      ? "bg-encore-tinted text-encore-accent"
                       : "bg-white/[0.07] text-white/85 hover:bg-white/[0.13]"
                   )}
                 >
@@ -1078,7 +1174,10 @@ export function FullscreenPlayer() {
               {(rightTab === "lyrics" && mobileTab !== "queue") ||
               mobileTab === "lyrics" ? (
                 lyrics?.synced && lyrics.synced.length > 0 ? (
-                  <div className="space-y-5 py-6 sm:py-8">
+                  <div
+                    key="lyrics-panel"
+                    className="sangeet-panel-enter sangeet-mask-y space-y-5 py-6 sm:py-8"
+                  >
                     {lyrics.synced.map((line, idx) => (
                       <button
                         key={`${line.time}-${idx}`}
@@ -1088,13 +1187,19 @@ export function FullscreenPlayer() {
                         className={cn(
                           "block w-full origin-left py-0.5 text-left text-[22px] font-bold leading-[1.28] tracking-[-0.02em] transition-all duration-300 sm:text-[26px]",
                           idx === activeIdx
-                            ? "scale-[1.01] text-white"
+                            ? "scale-[1.02]"
                             : idx < activeIdx
                               ? "text-white/25 hover:text-white/60"
-                              : "text-white/40 hover:text-white/70"
+                              : "text-white/45 hover:text-white/75"
                         )}
                       >
-                        {line.text}
+                        <span
+                          className={cn(
+                            idx === activeIdx && "sangeet-lyric-gradient"
+                          )}
+                        >
+                          {line.text}
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -1111,7 +1216,7 @@ export function FullscreenPlayer() {
                   </div>
                 )
               ) : (
-                <div className="space-y-2 py-2">
+                <div key="queue-panel" className="sangeet-panel-enter space-y-2 py-2">
                   <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-white/55 lg:hidden">
                     Up Next ({queue.length})
                   </p>
@@ -1124,8 +1229,60 @@ export function FullscreenPlayer() {
                     queue.map((t, idx) => (
                       <div
                         key={`${t.id}-${idx}`}
-                        className="flex w-full items-center gap-2 rounded-2xl bg-white/[0.06] p-2 transition-colors hover:bg-white/[0.11]"
+                        data-player-queue-idx={idx}
+                        className={cn(
+                          "flex w-full items-center gap-1.5 rounded-2xl bg-white/[0.06] p-2 transition-all hover:bg-white/[0.11]",
+                          dragQueueIdx === idx && "scale-[1.01] bg-white/[0.14] opacity-90",
+                          overQueueIdx === idx &&
+                            dragQueueIdx !== null &&
+                            dragQueueIdx !== idx &&
+                            "ring-2 ring-encore-accent/70"
+                        )}
                       >
+                        <button
+                          type="button"
+                          aria-label={`Drag to reorder ${t.title}`}
+                          title="Hold & drag to reorder"
+                          onTouchStart={(e) => e.stopPropagation()}
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                            setDragQueueIdx(idx);
+                            setOverQueueIdx(idx);
+                          }}
+                          onPointerMove={(e) => {
+                            if (dragQueueIdx === null) return;
+                            e.stopPropagation();
+                            const el = document
+                              .elementFromPoint(e.clientX, e.clientY)
+                              ?.closest<HTMLElement>("[data-player-queue-idx]");
+                            const target = el?.dataset.playerQueueIdx;
+                            if (target !== undefined) {
+                              const parsed = Number(target);
+                              if (!Number.isNaN(parsed)) setOverQueueIdx(parsed);
+                            }
+                          }}
+                          onPointerUp={(e) => {
+                            e.stopPropagation();
+                            if (
+                              dragQueueIdx !== null &&
+                              overQueueIdx !== null &&
+                              dragQueueIdx !== overQueueIdx
+                            ) {
+                              moveQueueItem(dragQueueIdx, overQueueIdx);
+                            }
+                            setDragQueueIdx(null);
+                            setOverQueueIdx(null);
+                          }}
+                          onPointerCancel={(e) => {
+                            e.stopPropagation();
+                            setDragQueueIdx(null);
+                            setOverQueueIdx(null);
+                          }}
+                          className="flex h-10 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-white/45 transition-colors hover:text-white active:cursor-grabbing"
+                        >
+                          <GripVertical className="h-4 w-4" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => playTrack(t, queue.slice(idx))}

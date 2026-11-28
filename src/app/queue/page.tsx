@@ -157,6 +157,7 @@ export default function QueuePage() {
             {queue.map((track, idx) => (
               <div
                 key={`${track.id}-${idx}`}
+                data-queue-row={idx}
                 draggable
                 onDragStart={() => setDragIndex(idx)}
                 onDragOver={(e) => {
@@ -187,8 +188,43 @@ export default function QueuePage() {
                 )}
               >
                 <span
-                  title="Drag to reorder"
-                  className="hidden cursor-grab pl-1 text-encore-subdued/60 hover:text-encore-text active:cursor-grabbing sm:inline-flex"
+                  data-queue-row-index={idx}
+                  title="Hold and drag to reorder"
+                  onPointerDown={(e) => {
+                    if (e.pointerType === "mouse") return;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    setDragIndex(idx);
+                    setDragOverIndex(idx);
+                  }}
+                  onPointerMove={(e) => {
+                    if (e.pointerType === "mouse" || dragIndex === null) return;
+                    const el = document.elementFromPoint(e.clientX, e.clientY);
+                    const row = el?.closest<HTMLElement>("[data-queue-row]");
+                    const targetIdx = row ? Number(row.dataset.queueRow) : NaN;
+                    if (!Number.isNaN(targetIdx) && targetIdx !== dragOverIndex) {
+                      setDragOverIndex(targetIdx);
+                    }
+                  }}
+                  onPointerUp={(e) => {
+                    if (e.pointerType === "mouse") return;
+                    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                      e.currentTarget.releasePointerCapture(e.pointerId);
+                    }
+                    if (
+                      dragIndex !== null &&
+                      dragOverIndex !== null &&
+                      dragIndex !== dragOverIndex
+                    ) {
+                      moveQueueItem(dragIndex, dragOverIndex);
+                    }
+                    setDragIndex(null);
+                    setDragOverIndex(null);
+                  }}
+                  onPointerCancel={() => {
+                    setDragIndex(null);
+                    setDragOverIndex(null);
+                  }}
+                  className="inline-flex h-10 w-8 shrink-0 cursor-grab touch-none items-center justify-center text-encore-subdued/70 hover:text-encore-text active:cursor-grabbing"
                 >
                   <GripVertical className="h-4 w-4" />
                 </span>

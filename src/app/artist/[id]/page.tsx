@@ -84,7 +84,7 @@ function ArtistPageInner({ id }: { id: string }) {
       <div
         className="relative flex min-h-[260px] flex-col justify-end overflow-hidden border-b border-encore-hairline p-4 pt-14 sm:min-h-[280px] sm:p-6 sm:pt-16"
         style={{
-          background: `linear-gradient(180deg, ${heroColor} 0%, #0d0c0b 100%)`
+          background: `linear-gradient(180deg, ${heroColor} 0%, #121215 100%)`
         }}
       >
         {artist.banner && (
@@ -96,11 +96,11 @@ function ArtistPageInner({ id }: { id: string }) {
         )}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0d0c0b]/90 via-[#0d0c0b]/35 to-transparent"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#121215]/95 via-[#121215]/40 to-transparent"
         />
         <div className="relative z-10">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
-            <BadgeCheck className="h-5 w-5 fill-[#e2363e] text-white" />
+            <BadgeCheck className="h-5 w-5 fill-[#ff0033] text-white" />
             <span>Verified Artist</span>
           </div>
           <h1 className="mt-2 text-3xl font-semibold tracking-[-0.02em] text-white sm:text-5xl">

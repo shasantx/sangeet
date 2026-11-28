@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { LiquidGlass } from "glasskit-liquid-glass";
 import {
   AlertCircle,
   Check,
@@ -11,6 +12,7 @@ import {
   Loader2,
   Maximize2,
   Mic2,
+  MonitorSmartphone,
   Moon,
   PanelRight,
   Pause,
@@ -32,6 +34,7 @@ import { useLibraryStore } from "@/store/library-store";
 import { useOfflineStore } from "@/store/offline-store";
 import { useUIStore } from "@/store/ui-store";
 import { useToastStore } from "@/store/toast-store";
+import { useJamStore } from "@/store/jam-store";
 import { usePlatform } from "@/lib/platform";
 import { useClickOutside } from "@/lib/use-click-outside";
 import { TrackArtwork } from "@/components/music/track-artwork";
@@ -46,7 +49,7 @@ const SLEEP_OPTIONS = [
 ];
 
 export function NowPlayingBar() {
-  const { isWeb } = usePlatform();
+  const { isWeb, isAndroid, isWindows } = usePlatform();
   const currentTrack = usePlayerStore((s) => s.currentTrack);
   const isPlaying = usePlayerStore((s) => s.isPlaying);
   const isBuffering = usePlayerStore((s) => s.isBuffering);
@@ -82,20 +85,35 @@ export function NowPlayingBar() {
   const downloadTrackOneClick = useOfflineStore((s) => s.downloadTrackOneClick);
   const exportOfflineTrack = useOfflineStore((s) => s.exportOfflineTrack);
 
+  const theme = useUIStore((s) => s.theme);
   const rightTab = useUIStore((s) => s.rightTab);
   const toggleRightTab = useUIStore((s) => s.toggleRightTab);
   const openDownloadAppModal = useUIStore((s) => s.openDownloadAppModal);
   const showToast = useToastStore((s) => s.showToast);
+  const jamStatus = useJamStore((s) => s.status);
+  const jamCode = useJamStore((s) => s.code);
+  const jamMembers = useJamStore((s) => s.members);
+  const startJam = useJamStore((s) => s.startJam);
 
   const [sleepMenuOpen, setSleepMenuOpen] = useState(false);
+  const [devicesOpen, setDevicesOpen] = useState(false);
   const [scrubTime, setScrubTime] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [navSearching, setNavSearching] = useState(false);
   const [mobileKeyboardOpen, setMobileKeyboardOpen] = useState(false);
 
   const sleepWrapRef = useRef<HTMLDivElement | null>(null);
+  const devicesWrapRef = useRef<HTMLDivElement | null>(null);
   const closeSleep = useCallback(() => setSleepMenuOpen(false), []);
+  const closeDevices = useCallback(() => setDevicesOpen(false), []);
   useClickOutside(sleepWrapRef, sleepMenuOpen, closeSleep);
+  useClickOutside(devicesWrapRef, devicesOpen, closeDevices);
+
+  const currentDeviceName = isWindows
+    ? "This Windows Desktop"
+    : isAndroid
+      ? "This Android Device"
+      : "This Web Browser";
 
   // Hide mobile floating mini-player when bottom FloatingNav search is expanded or soft keyboard is open
   useEffect(() => {
@@ -211,7 +229,7 @@ export function NowPlayingBar() {
     if (!currentTrack) return;
     if (isWeb) {
       openDownloadAppModal(
-        `Download "${currentTrack.title}" in 1 click using the Dhun Android APK or Windows Rust app.`
+        `Download "${currentTrack.title}" in 1 click using the Sangeet Android APK or Windows Rust app.`
       );
       return;
     }
@@ -272,12 +290,12 @@ export function NowPlayingBar() {
         </div>
       )}
 
-      {/* Floating Mobile Mini-Player (< md) hovering cleanly above LiquidGlass FloatingNav */}
+      {/* Floating Mobile Mini-Player (< md) cleanly aligned above FloatingNav */}
       {currentTrack && (
         <div
           aria-hidden={hideMobileMiniPlayer}
           className={cn(
-            "pointer-events-none fixed inset-x-0 bottom-[calc(86px+env(safe-area-inset-bottom))] z-30 flex justify-center px-3 transition-all duration-200 md:hidden",
+            "pointer-events-none fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 flex justify-center pl-[max(14px,env(safe-area-inset-left))] pr-[max(14px,env(safe-area-inset-right))] transition-[transform,opacity] duration-200 md:hidden",
             hideMobileMiniPlayer
               ? "translate-y-4 opacity-0"
               : "translate-y-0 opacity-100"
@@ -285,7 +303,7 @@ export function NowPlayingBar() {
         >
           <div
             className={cn(
-              "relative flex h-[60px] w-full max-w-[420px] items-center gap-1 overflow-hidden rounded-[18px] border-0 bg-encore-elevated px-2 shadow-[var(--shadow-elevated)] backdrop-blur-2xl transition-transform duration-200",
+              "relative flex h-[62px] w-full max-w-[420px] items-center gap-1 overflow-hidden rounded-[22px] border border-encore-hairline bg-encore-elevated/95 px-2 backdrop-blur-md",
               hideMobileMiniPlayer ? "pointer-events-none" : "pointer-events-auto"
             )}
           >
@@ -301,10 +319,10 @@ export function NowPlayingBar() {
                 src={currentTrack.thumbnail}
                 trackId={currentTrack.id}
                 alt={currentTrack.title}
-                className="h-10 w-10 shrink-0 rounded-[10px] shadow"
+                className="h-11 w-11 shrink-0 rounded-[12px]"
               />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-encore-text">
+                <p className="truncate text-sm font-semibold text-encore-text">
                   {currentTrack.title}
                 </p>
                 <p className="truncate text-xs text-encore-subdued">
@@ -319,7 +337,7 @@ export function NowPlayingBar() {
               title="Synced lyrics"
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-encore-subdued transition-colors hover:text-encore-accent active:scale-90"
             >
-              <Mic2 className="h-4 w-4" strokeWidth={1.6} />
+              <Mic2 className="h-4 w-4" strokeWidth={1.7} />
             </Link>
 
             <button
@@ -333,7 +351,7 @@ export function NowPlayingBar() {
                   "h-4 w-4",
                   isLiked && "fill-encore-accent text-encore-accent"
                 )}
-                strokeWidth={1.6}
+                strokeWidth={1.7}
               />
             </button>
 
@@ -341,7 +359,7 @@ export function NowPlayingBar() {
               type="button"
               onClick={togglePlay}
               aria-label={isPlaying ? "Pause" : "Play"}
-              className="btn-cobalt flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white shadow active:scale-90"
+              className="btn-cobalt flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white active:scale-90"
             >
               {isBuffering ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -352,7 +370,7 @@ export function NowPlayingBar() {
               )}
             </button>
 
-            <div className="pointer-events-none absolute inset-x-3 bottom-0 h-[2.5px] overflow-hidden rounded-full bg-encore-rail">
+            <div className="pointer-events-none absolute inset-x-4 bottom-0.5 h-[2.5px] overflow-hidden rounded-full bg-encore-rail">
               <div
                 className="h-full bg-encore-accent transition-[width] duration-200"
                 style={{ width: `${progressPct}%` }}
@@ -362,10 +380,10 @@ export function NowPlayingBar() {
         </div>
       )}
 
-      {/* Desktop & Tablet Studio Now Playing Bar (>= md) */}
+      {/* Desktop & Tablet Studio Now Playing Bar (>= md) — zero blur overhead, overflow-visible so Sleep Timer never clips */}
       <footer
         data-testid="now-playing-bar"
-        className="hidden h-[72px] shrink-0 items-center justify-between gap-2 bg-encore-shell/95 px-3 shadow-[0_-1px_0_var(--hairline)] backdrop-blur-xl select-none md:flex lg:gap-4 lg:px-4"
+        className="relative z-30 hidden h-[76px] shrink-0 items-center justify-between gap-3 overflow-visible border-t border-encore-hairline bg-encore-elevated px-4 select-none md:flex lg:gap-5 lg:px-5"
       >
         {/* Left: Now Playing Widget */}
         <div
@@ -429,7 +447,7 @@ export function NowPlayingBar() {
               <div className="h-12 w-12 rounded-[8px] bg-encore-elevated/80 lg:h-14 lg:w-14" />
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-encore-text">
-                  Dhun
+                  Sangeet
                 </p>
                 <p className="truncate text-xs text-encore-subdued">
                   Select a song to play
@@ -626,6 +644,89 @@ export function NowPlayingBar() {
             )}
           </button>
 
+          {/* Spotify-style Multi-Device Playback Connect */}
+          <div ref={devicesWrapRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setSleepMenuOpen(false);
+                setDevicesOpen((o) => !o);
+              }}
+              title="Connect to a device"
+              aria-label="Connect to a device"
+              aria-expanded={devicesOpen}
+              className={cn(
+                "flex h-9 w-9 items-center justify-center rounded-full transition-colors duration-150 hover:bg-encore-highlight",
+                jamStatus === "live"
+                  ? "text-[#4caf50]"
+                  : "text-encore-subdued hover:text-encore-text"
+              )}
+            >
+              <MonitorSmartphone className="h-4 w-4" strokeWidth={1.6} />
+            </button>
+
+            {devicesOpen && (
+              <div className="absolute bottom-12 right-0 z-[70] w-64 rounded-2xl border border-encore-hairline bg-encore-elevated p-2.5 shadow-2xl">
+                <p className="px-2 py-1 text-xs font-semibold text-encore-muted">
+                  Connect to a device
+                </p>
+
+                <div className="mt-1 flex items-center gap-2.5 rounded-xl bg-encore-highlight px-3 py-2.5">
+                  <MonitorSmartphone className="h-4 w-4 shrink-0 text-[#4caf50]" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold text-encore-text">
+                      {currentDeviceName}
+                    </p>
+                    <p className="text-[11px] text-[#4caf50]">
+                      Active now
+                    </p>
+                  </div>
+                </div>
+
+                {jamStatus === "live" && jamCode ? (
+                  <div className="mt-2 space-y-1.5 rounded-xl bg-encore-base p-2.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-medium text-encore-subdued">
+                        Synced room · {jamMembers.length} device{jamMembers.length === 1 ? "" : "s"}
+                      </span>
+                      <span className="font-mono font-semibold text-encore-text">
+                        {jamCode}
+                      </span>
+                    </div>
+                    <Link
+                      href="/jam"
+                      onClick={() => setDevicesOpen(false)}
+                      className="block w-full rounded-full bg-encore-highlight py-1.5 text-center text-xs font-semibold text-encore-text transition-colors hover:bg-encore-elevated-highlight"
+                    >
+                      Manage devices
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="mt-2 space-y-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDevicesOpen(false);
+                        void startJam();
+                        showToast("Multi-device Jam started — open /jam to share code", "success");
+                      }}
+                      className="btn-cobalt flex min-h-[38px] w-full items-center justify-center rounded-full px-3 text-xs font-semibold"
+                    >
+                      Sync with another device
+                    </button>
+                    <Link
+                      href="/jam"
+                      onClick={() => setDevicesOpen(false)}
+                      className="flex min-h-[36px] w-full items-center justify-center rounded-full bg-encore-base text-xs font-medium text-encore-subdued transition-colors hover:bg-encore-highlight hover:text-encore-text"
+                    >
+                      Join with device code
+                    </Link>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           {/* Sleep Timer */}
           <div ref={sleepWrapRef} className="relative shrink-0">
             <button
@@ -650,8 +751,8 @@ export function NowPlayingBar() {
             </button>
 
             {sleepMenuOpen && (
-              <div className="absolute bottom-11 right-0 z-50 w-44 rounded-2xl border-0 bg-encore-elevated/95 backdrop-blur-xl p-1.5 shadow-[var(--shadow-elevated)]">
-                <p className="px-2.5 py-1 text-xs font-medium text-encore-muted">
+              <div className="absolute bottom-12 right-0 z-[70] w-48 rounded-2xl border border-encore-hairline bg-encore-elevated p-1.5 shadow-2xl">
+                <p className="px-3 py-1.5 text-xs font-semibold text-encore-muted">
                   Sleep timer
                 </p>
                 <button
@@ -661,7 +762,7 @@ export function NowPlayingBar() {
                     setSleepMenuOpen(false);
                     showToast("Sleep timer set to end of track", "success");
                   }}
-                  className="flex w-full items-center justify-between rounded-[8px] px-2.5 py-1.5 text-left text-xs text-encore-text transition-colors hover:bg-encore-elevated-highlight"
+                  className="flex min-h-[38px] w-full items-center justify-between rounded-xl px-3 py-1.5 text-left text-xs font-medium text-encore-text transition-colors hover:bg-encore-highlight"
                 >
                   <span>End of track</span>
                   {sleepAtTrackEnd && (
@@ -684,7 +785,7 @@ export function NowPlayingBar() {
                           : "Sleep timer off"
                       );
                     }}
-                    className="flex w-full items-center justify-between rounded-[8px] px-2.5 py-1.5 text-left text-xs text-encore-text transition-colors hover:bg-encore-elevated-highlight"
+                    className="flex min-h-[38px] w-full items-center justify-between rounded-xl px-3 py-1.5 text-left text-xs font-medium text-encore-text transition-colors hover:bg-encore-highlight"
                   >
                     <span>{opt.label}</span>
                     {opt.minutes === null &&

@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   Download,
+  GripVertical,
   Heart,
   ListMusic,
   Loader2,
@@ -14,6 +15,8 @@ import {
   Play,
   Repeat,
   Repeat1,
+  RotateCcw,
+  RotateCw,
   Shuffle,
   SkipBack,
   SkipForward,
@@ -47,8 +50,23 @@ type GestureAxis = "none" | "vertical" | "horizontal";
 type SwipePhase = "idle" | "exiting" | "entering";
 
 export function MobileNowPlayingSheet() {
-  const { isWeb } = usePlatform();
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener("sangeet:open-mobile-player", onOpen);
+    return () => {
+      window.removeEventListener("sangeet:open-mobile-player", onOpen);
+    };
+  }, []);
+
+  if (!open) return null;
+  return <MobileNowPlayingSheetInner onClosed={() => setOpen(false)} />;
+}
+
+function MobileNowPlayingSheetInner({ onClosed }: { onClosed: () => void }) {
+  const { isWeb } = usePlatform();
+  const [open, setOpen] = useState(true);
   const [entered, setEntered] = useState(false);
   const [tab, setTab] = useState<SheetTab>("player");
   const [desktopRightTab, setDesktopRightTab] =
@@ -105,6 +123,9 @@ export function MobileNowPlayingSheet() {
   const setSleepAtTrackEnd = usePlayerStore((s) => s.setSleepAtTrackEnd);
   const playTrack = usePlayerStore((s) => s.playTrack);
   const removeFromQueue = usePlayerStore((s) => s.removeFromQueue);
+  const moveQueueItem = usePlayerStore((s) => s.moveQueueItem);
+  const [dragQueueIdx, setDragQueueIdx] = useState<number | null>(null);
+  const [overQueueIdx, setOverQueueIdx] = useState<number | null>(null);
 
   const likedTracks = useLibraryStore((s) => s.likedTracks);
   const toggleLike = useLibraryStore((s) => s.toggleLike);
@@ -119,6 +140,30 @@ export function MobileNowPlayingSheet() {
 
   const closeSleep = useCallback(() => setSleepMenuOpen(false), []);
   useClickOutside(sleepWrapRef, sleepMenuOpen, closeSleep);
+
+  const [seekFlash, setSeekFlash] = useState<"back" | "forward" | null>(null);
+  const seekFlashTimerRef = useRef<number | null>(null);
+  const lastTapRef = useRef<{ time: number; side: "back" | "forward" } | null>(
+    null
+  );
+
+  const triggerDoubleSeek = useCallback((side: "back" | "forward") => {
+    const state = usePlayerStore.getState();
+    const maxDur =
+      state.duration > 0 ? state.duration : state.currentTrack?.duration || 0;
+    const nextPos =
+      side === "back"
+        ? Math.max(0, state.currentTime - 5)
+        : Math.min(maxDur, state.currentTime + 5);
+    state.requestSeek(nextPos);
+    setSeekFlash(side);
+    if (seekFlashTimerRef.current) {
+      window.clearTimeout(seekFlashTimerRef.current);
+    }
+    seekFlashTimerRef.current = window.setTimeout(() => {
+      setSeekFlash(null);
+    }, 550);
+  }, []);
 
   const clearSwipeTimers = useCallback(() => {
     if (swipeTimerRef.current !== null) {
@@ -148,8 +193,9 @@ export function MobileNowPlayingSheet() {
       setEntered(false);
       setDragY(0);
       dismissTimerRef.current = null;
+      onClosed();
     }, 260);
-  }, [clearSwipeTimers]);
+  }, [clearSwipeTimers, onClosed]);
 
   useEffect(() => {
     return () => {
@@ -228,7 +274,7 @@ export function MobileNowPlayingSheet() {
       clearSwipeTimers();
       setIsSwipingX(false);
       setSwipePhase("exiting");
-      setSwipeX(direction === "next" ? -320 : 320);
+      setSwipeX(direction === "next" ? -340 : 340);
 
       swipeTimerRef.current = window.setTimeout(() => {
         if (direction === "next") {
@@ -237,7 +283,7 @@ export function MobileNowPlayingSheet() {
           prevTrack();
         }
         setSwipePhase("entering");
-        setSwipeX(direction === "next" ? 44 : -44);
+        setSwipeX(direction === "next" ? 110 : -110);
 
         swipeRafRef.current = window.requestAnimationFrame(() => {
           swipeRafRef.current = window.requestAnimationFrame(() => {
@@ -247,7 +293,7 @@ export function MobileNowPlayingSheet() {
           });
         });
         swipeTimerRef.current = null;
-      }, 180);
+      }, 130);
     },
     [clearSwipeTimers, nextTrack, prevTrack]
   );
@@ -322,6 +368,9 @@ export function MobileNowPlayingSheet() {
         if (dy > 0 && atTop) {
           gestureAxisRef.current = "vertical";
           setIsDragging(true);
+        } else if (dy < 0 && !state.innerScrollEl) {
+          gestureAxisRef.current = "vertical";
+          setIsDragging(true);
         } else {
           state.active = false;
           return;
@@ -337,11 +386,15 @@ export function MobileNowPlayingSheet() {
     }
 
     if (gestureAxisRef.current === "vertical") {
-      const clampedY = Math.max(0, dy);
-      state.lastY = clampedY;
-      setDragY(clampedY);
+      state.lastY = dy;
+      if (dy > 0) {
+        // When viewing Queue/Lyrics, damp dragY so pulling down smoothly returns to Player instead of closing to Home
+        setDragY(tab !== "player" ? Math.min(64, dy * 0.22) : dy);
+      } else {
+        setDragY(0);
+      }
     }
-  }, []);
+  }, [tab]);
 
   const endGesture = useCallback(() => {
     const state = dragRef.current;
@@ -357,9 +410,9 @@ export function MobileNowPlayingSheet() {
 
     if (axis === "horizontal") {
       const vx = finalX / elapsed;
-      if (finalX < -72 || (finalX < -28 && vx < -0.55)) {
+      if (finalX < -54 || (finalX < -22 && vx < -0.4)) {
         commitTrackSwipe("next");
-      } else if (finalX > 72 || (finalX > 28 && vx > 0.55)) {
+      } else if (finalX > 54 || (finalX > 22 && vx > 0.4)) {
         commitTrackSwipe("prev");
       } else {
         setIsSwipingX(false);
@@ -370,14 +423,28 @@ export function MobileNowPlayingSheet() {
 
     if (axis === "vertical") {
       const vy = finalY / elapsed;
-      if (finalY > 105 || vy > 0.55) {
-        dismissAnimated();
+      if (finalY > 75 || vy > 0.45) {
+        if (tab !== "player") {
+          setIsDragging(false);
+          setDragY(0);
+          setTab("player");
+        } else if (finalY > 105 || vy > 0.55) {
+          dismissAnimated();
+        } else {
+          setIsDragging(false);
+          setDragY(0);
+        }
+      } else if ((finalY < -55 || vy < -0.4) && tab === "player") {
+        // Hold / swipe up on player view to smoothly open Up Next Queue
+        setIsDragging(false);
+        setDragY(0);
+        setTab("queue");
       } else {
         setIsDragging(false);
         setDragY(0);
       }
     }
-  }, [commitTrackSwipe, dismissAnimated]);
+  }, [commitTrackSwipe, dismissAnimated, tab]);
 
   if (!open || !currentTrack) return null;
 
@@ -451,7 +518,7 @@ export function MobileNowPlayingSheet() {
     if (isWeb) {
       dismissAnimated();
       openDownloadAppModal(
-        `Download "${currentTrack.title}" in 1 click using the Dhun Android APK or Windows app.`
+        `Download "${currentTrack.title}" in 1 click using the Sangeet Android APK or Windows app.`
       );
       return;
     }
@@ -514,6 +581,10 @@ export function MobileNowPlayingSheet() {
         }}
         onPointerMove={(e) => {
           if (e.pointerType === "touch") return;
+          if (e.pointerType === "mouse" && e.buttons === 0) {
+            if (dragRef.current.active) endGesture();
+            return;
+          }
           moveGesture(e.clientX, e.clientY);
         }}
         onPointerUp={(e) => {
@@ -524,6 +595,11 @@ export function MobileNowPlayingSheet() {
           if (e.pointerType === "touch") return;
           endGesture();
         }}
+        onPointerLeave={(e) => {
+          if (e.pointerType === "mouse" && e.buttons === 0 && dragRef.current.active) {
+            endGesture();
+          }
+        }}
         className="fixed inset-0 z-[85] flex flex-col overflow-hidden text-white will-change-transform"
         style={{
           transform: sheetTransform,
@@ -532,34 +608,14 @@ export function MobileNowPlayingSheet() {
           transition: isDragging
             ? "none"
             : "transform 280ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 280ms ease, opacity 260ms ease",
-          backgroundColor: "#0a0908"
+          backgroundColor: "#0f0f0f"
         }}
       >
-        {/* Deep atmospheric radial cobalt-indigo-obsidian backdrop */}
+        {/* Clean flat YouTube Black player backdrop */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden"
-        >
-          <TrackArtwork
-            src={currentTrack.thumbnail}
-            trackId={currentTrack.id}
-            alt=""
-            loading="eager"
-            className="h-full w-full scale-125 opacity-[0.18] blur-3xl saturate-150"
-          />
-          <div
-            className="absolute inset-0"
-            style={{
-              background: `radial-gradient(ellipse 88% 62% at 50% 20%, rgba(82, 14, 22, 0.88) 0%, rgba(20, 8, 9, 0.94) 55%, rgba(8, 4, 4, 0.99) 100%)`
-            }}
-          />
-          <div
-            className="absolute inset-0 opacity-35"
-            style={{
-              background: `radial-gradient(circle at 50% 24%, ${bg}55 0%, transparent 62%)`
-            }}
-          />
-        </div>
+          className="pointer-events-none absolute inset-0 bg-[#0f0f0f]"
+        />
 
         {/* Drag Pill + Balanced Header (NO duplicate Download button) */}
         <div
@@ -637,34 +693,58 @@ export function MobileNowPlayingSheet() {
               tab !== "player" && "hidden lg:flex"
             )}
           >
-            {/* Swipeable Artwork Stage with Soft Ambient Aura & Directional Indicator */}
+            {/* Swipeable Artwork Stage — Double-tap/click left (-5s) or right (+5s) like YouTube */}
             <div
               data-artwork-stage
               onDragStart={(e) => e.preventDefault()}
+              onDoubleClick={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                const side =
+                  e.clientX - rect.left < rect.width / 2 ? "back" : "forward";
+                triggerDoubleSeek(side);
+              }}
+              onTouchEnd={(e) => {
+                const t = e.changedTouches[0];
+                if (!t) return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                const side =
+                  t.clientX - rect.left < rect.width / 2 ? "back" : "forward";
+                const now = performance.now();
+                if (
+                  lastTapRef.current &&
+                  lastTapRef.current.side === side &&
+                  now - lastTapRef.current.time < 300
+                ) {
+                  lastTapRef.current = null;
+                  triggerDoubleSeek(side);
+                } else {
+                  lastTapRef.current = { time: now, side };
+                }
+              }}
               className="relative mx-auto w-full max-w-[300px] cursor-grab select-none touch-pan-y active:cursor-grabbing sm:max-w-[350px] lg:max-w-[376px]"
             >
-              {/* Soft ambient aura glow behind the album artwork */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -inset-5 -z-10 overflow-hidden rounded-[36px] blur-3xl saturate-150"
-                style={{
-                  transform: `translate3d(${(swipeX * 0.45).toFixed(1)}px, 10px, 0) scale(0.94)`,
-                  opacity:
-                    swipePhase === "exiting" || swipePhase === "entering"
-                      ? 0.1
-                      : Number((0.5 * artworkOpacity).toFixed(3)),
-                  transition: artworkTransition
-                }}
-              >
-                <TrackArtwork
-                  src={currentTrack.thumbnail}
-                  trackId={currentTrack.id}
-                  alt=""
-                  loading="eager"
-                  className="h-full w-full"
-                />
-              </div>
-
+              {/* YouTube-style double-tap / double-click -5s / +5s feedback overlay */}
+              {seekFlash && (
+                <div
+                  aria-live="polite"
+                  className={cn(
+                    "pointer-events-none absolute top-1/2 z-30 flex -translate-y-1/2 items-center gap-1.5 rounded-full bg-black/75 px-4 py-2 text-xs font-bold text-white backdrop-blur-md",
+                    seekFlash === "back" ? "left-4" : "right-4"
+                  )}
+                >
+                  {seekFlash === "back" ? (
+                    <>
+                      <RotateCcw className="h-4 w-4 text-encore-accent" />
+                      <span>-5s</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>+5s</span>
+                      <RotateCw className="h-4 w-4 text-encore-accent" />
+                    </>
+                  )}
+                </div>
+              )}
               {/* Floating directional swipe indicators */}
               {swipeX < -24 && swipePhase !== "entering" && (
                 <div
@@ -672,7 +752,7 @@ export function MobileNowPlayingSheet() {
                   className={cn(
                     "pointer-events-none absolute right-2 top-1/2 z-20 flex -translate-y-1/2 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold shadow-[var(--shadow-elevated)] backdrop-blur-xl transition-colors duration-150",
                     swipeX <= -72
-                      ? "bg-[#e2363e]/90 text-white"
+                      ? "bg-encore-accent text-white"
                       : "bg-[#181716]/85 text-white/90"
                   )}
                   style={{ opacity: swipeIndicatorOpacity }}
@@ -688,7 +768,7 @@ export function MobileNowPlayingSheet() {
                   className={cn(
                     "pointer-events-none absolute left-2 top-1/2 z-20 flex -translate-y-1/2 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold shadow-[var(--shadow-elevated)] backdrop-blur-xl transition-colors duration-150",
                     swipeX >= 72
-                      ? "bg-[#e2363e]/90 text-white"
+                      ? "bg-encore-accent text-white"
                       : "bg-[#181716]/85 text-white/90"
                   )}
                   style={{ opacity: swipeIndicatorOpacity }}
@@ -751,7 +831,7 @@ export function MobileNowPlayingSheet() {
               <div className="group relative flex h-6 items-center">
                 <div className="h-1 w-full overflow-hidden rounded-full bg-white/[0.18] transition-[height] duration-150 group-hover:h-1.5">
                   <div
-                    className="h-full rounded-full bg-white transition-colors group-hover:bg-[#d6a648]"
+                    className="h-full rounded-full bg-white transition-colors group-hover:bg-encore-accent"
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>
@@ -783,7 +863,7 @@ export function MobileNowPlayingSheet() {
               </div>
             </div>
 
-            {/* Crisp Transport Controls — zero messy outer halos */}
+            {/* Crisp 5-Button Transport Controls (Double-tap/click artwork left/right for ±5s) */}
             <div className="mt-3 flex items-center justify-between">
               <button
                 type="button"
@@ -791,7 +871,7 @@ export function MobileNowPlayingSheet() {
                 aria-label="Shuffle"
                 className={cn(
                   "flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/[0.08] active:scale-90",
-                  shuffle ? "text-[#d6a648]" : "text-white/65 hover:text-white"
+                  shuffle ? "text-encore-accent" : "text-white/65 hover:text-white"
                 )}
               >
                 <Shuffle className="h-5 w-5" />
@@ -833,7 +913,7 @@ export function MobileNowPlayingSheet() {
                 className={cn(
                   "flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/[0.08] active:scale-90",
                   repeat !== "off"
-                    ? "text-[#d6a648]"
+                    ? "text-encore-accent"
                     : "text-white/65 hover:text-white"
                 )}
               >
@@ -869,7 +949,7 @@ export function MobileNowPlayingSheet() {
                   className={cn(
                     "inline-flex min-h-[42px] items-center gap-2 rounded-full px-4 py-2 text-xs font-medium transition-colors",
                     hasSleepTimer
-                      ? "bg-[#e2363e]/25 text-[#d6a648]"
+                      ? "bg-encore-tinted text-encore-accent"
                       : "bg-white/[0.07] text-white/85 hover:bg-white/[0.13]"
                   )}
                 >
@@ -1011,7 +1091,10 @@ export function MobileNowPlayingSheet() {
             >
               {(desktopRightTab === "lyrics" && tab !== "queue") ||
               tab === "lyrics" ? (
-                <div className="space-y-5 py-6 sm:py-8">
+                <div
+                  key="m-lyrics-panel"
+                  className="sangeet-panel-enter sangeet-mask-y space-y-5 py-6 sm:py-8"
+                >
                   {lyrics?.synced && lyrics.synced.length > 0 ? (
                     lyrics.synced.map((line, idx) => (
                       <button
@@ -1022,13 +1105,19 @@ export function MobileNowPlayingSheet() {
                         className={cn(
                           "block min-h-[44px] w-full origin-left py-0.5 text-left text-[22px] font-bold leading-[1.28] tracking-[-0.02em] transition-all duration-300 sm:text-[26px]",
                           idx === activeLyricIdx
-                            ? "scale-[1.01] text-white"
+                            ? "scale-[1.02]"
                             : idx < activeLyricIdx
                               ? "text-white/25 hover:text-white/60"
-                              : "text-white/40 hover:text-white/70"
+                              : "text-white/45 hover:text-white/75"
                         )}
                       >
-                        {line.text}
+                        <span
+                          className={cn(
+                            idx === activeLyricIdx && "sangeet-lyric-gradient"
+                          )}
+                        >
+                          {line.text}
+                        </span>
                       </button>
                     ))
                   ) : lyrics?.plain ? (
@@ -1045,7 +1134,7 @@ export function MobileNowPlayingSheet() {
                   )}
                 </div>
               ) : (
-                <div className="space-y-2 py-4">
+                <div key="m-queue-panel" className="sangeet-panel-enter space-y-2 py-4">
                   <p className="text-xs font-medium text-white/60 lg:hidden">
                     Next up ({queue.length})
                   </p>
@@ -1058,8 +1147,60 @@ export function MobileNowPlayingSheet() {
                     queue.map((t, idx) => (
                       <div
                         key={`${t.id}-${idx}`}
-                        className="flex w-full items-center gap-2 rounded-2xl bg-white/[0.06] p-2 transition-colors hover:bg-white/[0.11]"
+                        data-mobile-queue-idx={idx}
+                        className={cn(
+                          "flex w-full items-center gap-1.5 rounded-2xl bg-white/[0.06] p-2 transition-all hover:bg-white/[0.11]",
+                          dragQueueIdx === idx && "scale-[1.01] bg-white/[0.14] opacity-90",
+                          overQueueIdx === idx &&
+                            dragQueueIdx !== null &&
+                            dragQueueIdx !== idx &&
+                            "ring-2 ring-encore-accent/70"
+                        )}
                       >
+                        <button
+                          type="button"
+                          aria-label={`Drag to reorder ${t.title}`}
+                          title="Hold & drag to reorder"
+                          onTouchStart={(e) => e.stopPropagation()}
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            e.currentTarget.setPointerCapture(e.pointerId);
+                            setDragQueueIdx(idx);
+                            setOverQueueIdx(idx);
+                          }}
+                          onPointerMove={(e) => {
+                            if (dragQueueIdx === null) return;
+                            e.stopPropagation();
+                            const el = document
+                              .elementFromPoint(e.clientX, e.clientY)
+                              ?.closest<HTMLElement>("[data-mobile-queue-idx]");
+                            const target = el?.dataset.mobileQueueIdx;
+                            if (target !== undefined) {
+                              const parsed = Number(target);
+                              if (!Number.isNaN(parsed)) setOverQueueIdx(parsed);
+                            }
+                          }}
+                          onPointerUp={(e) => {
+                            e.stopPropagation();
+                            if (
+                              dragQueueIdx !== null &&
+                              overQueueIdx !== null &&
+                              dragQueueIdx !== overQueueIdx
+                            ) {
+                              moveQueueItem(dragQueueIdx, overQueueIdx);
+                            }
+                            setDragQueueIdx(null);
+                            setOverQueueIdx(null);
+                          }}
+                          onPointerCancel={(e) => {
+                            e.stopPropagation();
+                            setDragQueueIdx(null);
+                            setOverQueueIdx(null);
+                          }}
+                          className="flex h-11 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-white/45 transition-colors hover:text-white active:cursor-grabbing"
+                        >
+                          <GripVertical className="h-4 w-4" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => playTrack(t, queue.slice(idx))}

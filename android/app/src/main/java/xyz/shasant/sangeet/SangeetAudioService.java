@@ -930,6 +930,9 @@ public final class SangeetAudioService extends MediaSessionService {
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_sangeet)
+                .setColor(0xFFFF0000)
+                .setSubText("Sangeet")
+                .setShowWhen(false)
                 .setContentTitle(safeTitle)
                 .setContentText(safeArtist)
                 .setContentIntent(contentIntent)

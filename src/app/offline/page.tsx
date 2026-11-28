@@ -130,7 +130,7 @@ function OfflinePageContent() {
   if (isWeb) {
     return (
       <div className="studio-enter mx-auto max-w-3xl overflow-x-hidden space-y-6 p-4 pb-12 sm:p-6">
-        <div className="rounded-3xl bg-gradient-to-br from-encore-tinted via-encore-elevated to-encore-base p-6 shadow-[0_24px_64px_rgba(12,4,4,0.45)] dark:from-[#4a0f17]/80 dark:via-encore-elevated/95 dark:to-encore-base dark:shadow-[0_24px_64px_rgba(12,4,4,0.6)] sm:p-8">
+        <div className="rounded-3xl border border-encore-hairline bg-encore-elevated p-6 sm:p-8">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-encore-tinted px-3 py-1 text-xs font-semibold text-encore-accent">
             <HardDrive className="h-3.5 w-3.5" />
             Native Offline Features
@@ -139,7 +139,7 @@ function OfflinePageContent() {
             1-Click Offline Downloads &amp; Device Scan
           </h1>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-encore-subdued">
-            The Dhun Web Player is built for instant streaming, playlists,
+            The Sangeet Web Player is built for instant streaming, playlists,
             queue, and synced lyrics. Download the native Android or Windows app
             for instant 1-click music downloads and automatic local device music
             scanning (with ringtones &amp; recordings filtered out).
@@ -167,7 +167,7 @@ function OfflinePageContent() {
 
             <a
               href="/api/download/windows"
-              download="Dhun.exe"
+              download="Sangeet.exe"
               className="flex min-h-[56px] items-center justify-between gap-3 rounded-2xl bg-encore-elevated/90 px-5 py-3.5 text-sm font-semibold text-encore-text shadow-[var(--shadow-elevated)] transition hover:bg-encore-elevated-highlight active:scale-[0.98]"
             >
               <span className="flex items-center gap-3">

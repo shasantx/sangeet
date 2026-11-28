@@ -48,6 +48,7 @@ const config: Config = {
       },
       fontFamily: {
         sans: [
+          "Aakriti",
           "var(--font-sans)",
           "system-ui",
           "-apple-system",
@@ -56,6 +57,7 @@ const config: Config = {
           "sans-serif"
         ],
         mono: [
+          "Aakriti",
           "var(--font-sans)",
           "system-ui",
           "-apple-system",

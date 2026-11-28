@@ -164,8 +164,8 @@ export default function FullLyricsPage() {
       y += 28;
     }
 
-    // Footer Dhun badge
-    ctx.fillStyle = "#e2363e";
+    // Footer Sangeet badge
+    ctx.fillStyle = "#ff0033";
     ctx.beginPath();
     ctx.arc(146, 1188, 24, 0, Math.PI * 2);
     ctx.fill();
@@ -176,7 +176,7 @@ export default function FullLyricsPage() {
 
     ctx.fillStyle = "rgba(255,255,255,0.9)";
     ctx.font = "700 28px system-ui, -apple-system, sans-serif";
-    ctx.fillText("Dhun", 186, 1198);
+    ctx.fillText("Sangeet", 186, 1198);
 
     const url = canvas.toDataURL("image/png");
     const a = document.createElement("a");
@@ -263,7 +263,7 @@ export default function FullLyricsPage() {
             ))}
           </div>
         ) : displayLines.length > 0 ? (
-          <div className="space-y-4 pb-24">
+          <div className="sangeet-mask-y space-y-4 pb-24">
             {displayLines.map((line, idx) => {
               const isActive = line.time !== null && idx === activeIdx;
               const isPast = line.time !== null && idx < activeIdx;
@@ -282,15 +282,15 @@ export default function FullLyricsPage() {
                     }
                   }}
                   className={cn(
-                    "flex w-full items-start gap-3 rounded-[8px] px-3 py-1.5 text-left text-2xl font-medium leading-snug tracking-[-0.015em] transition-colors duration-150 sm:text-3xl",
+                    "flex w-full items-start gap-3 rounded-[10px] px-3 py-1.5 text-left text-2xl font-semibold leading-snug tracking-[-0.02em] transition-[transform,opacity,color] duration-200 sm:text-3xl",
                     selectMode && isSelected
                       ? "bg-encore-elevated-highlight text-encore-text ring-1 ring-encore-accent"
                       : selectMode
                         ? "text-encore-subdued hover:bg-encore-elevated hover:text-encore-text"
                         : isActive
-                          ? "text-encore-accent"
+                          ? "scale-[1.015] origin-left"
                           : isPast
-                            ? "text-encore-muted hover:text-encore-subdued"
+                            ? "text-encore-muted opacity-65 hover:opacity-90"
                             : "text-encore-subdued dark:text-white/60 hover:text-encore-text"
                   )}
                 >
@@ -306,7 +306,13 @@ export default function FullLyricsPage() {
                       {isSelected && <Check className="h-3.5 w-3.5" />}
                     </span>
                   )}
-                  <span>{line.text}</span>
+                  <span
+                    className={cn(
+                      !selectMode && isActive && "sangeet-lyric-gradient"
+                    )}
+                  >
+                    {line.text}
+                  </span>
                 </button>
               );
             })}

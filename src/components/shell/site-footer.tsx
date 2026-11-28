@@ -1,5 +1,19 @@
 import Link from "next/link";
-import { Github } from "lucide-react";
+import {
+  ArrowUpRight,
+  Compass,
+  Github,
+  HardDriveDownload,
+  Headphones,
+  Laptop,
+  LayoutGrid,
+  LogIn,
+  Mic2,
+  Scale,
+  ShieldCheck,
+  Smartphone,
+  Tag
+} from "lucide-react";
 import { SangeetLogo } from "@/components/ui/sangeet-logo";
 
 export function SiteFooter({ compact = false }: { compact?: boolean }) {
@@ -10,7 +24,7 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="inline-flex items-center gap-1.5 font-medium text-encore-text">
               <SangeetLogo className="h-4 w-4" />
-              Dhun
+              Sangeet v3.0
             </span>
             <span>•</span>
             <span>
@@ -30,9 +44,12 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
               href="https://github.com/shasantx/sangeet"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 text-encore-subdued transition-colors hover:text-encore-accent"
+              className="group inline-flex items-center gap-1.5 text-encore-subdued transition-colors hover:text-encore-accent"
             >
-              <Github className="h-3.5 w-3.5" strokeWidth={1.6} />
+              <Github
+                className="sangeet-nav-icon h-3.5 w-3.5"
+                strokeWidth={1.75}
+              />
               <span>shasantx/sangeet</span>
             </a>
             <Link href="/privacy" className="hover:text-encore-text">
@@ -53,10 +70,13 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
         <div className="grid grid-cols-1 gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr_auto]">
           {/* Brand + Signature */}
           <div className="space-y-3">
-            <Link href="/" className="inline-flex items-center gap-2.5">
-              <SangeetLogo className="h-8 w-8" />
+            <Link href="/" className="group inline-flex items-center gap-2.5">
+              <SangeetLogo className="sangeet-nav-icon h-8 w-8" />
               <span className="text-lg font-semibold tracking-tight text-encore-text">
-                Dhun
+                Sangeet
+              </span>
+              <span className="rounded-full border border-encore-hairline bg-encore-elevated px-2 py-0.5 text-[10px] font-semibold text-encore-subdued">
+                v3.0
               </span>
             </Link>
             <p className="max-w-xs text-xs leading-relaxed text-encore-muted">
@@ -69,35 +89,52 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
                 href="https://github.com/shasantx"
                 target="_blank"
                 rel="noreferrer"
-                className="font-medium text-encore-accent hover:underline"
+                className="group inline-flex items-center gap-1 font-medium text-encore-accent hover:underline"
               >
-                Shasant (@shasantx)
+                <span>Shasant (@shasantx)</span>
+                <ArrowUpRight className="sangeet-nav-icon sangeet-icon-nudge h-3 w-3" />
               </a>
             </p>
           </div>
 
           {/* Product */}
           <div className="space-y-2.5 text-xs">
-            <p className="font-medium text-encore-muted">Player</p>
+            <p className="font-semibold text-encore-text">Player</p>
             <ul className="space-y-2">
               <li>
-                <Link href="/home" className="hover:text-encore-accent">
-                  Web Studio
+                <Link
+                  href="/home"
+                  className="group inline-flex items-center gap-1.5 transition-colors hover:text-encore-accent"
+                >
+                  <Headphones className="sangeet-nav-icon h-3.5 w-3.5 text-encore-muted group-hover:text-encore-accent" />
+                  <span>Web Studio</span>
                 </Link>
               </li>
               <li>
-                <Link href="/explore" className="hover:text-encore-accent">
-                  Explore
+                <Link
+                  href="/explore"
+                  className="group inline-flex items-center gap-1.5 transition-colors hover:text-encore-accent"
+                >
+                  <Compass className="sangeet-nav-icon sangeet-icon-spin h-3.5 w-3.5 text-encore-muted group-hover:text-encore-accent" />
+                  <span>Explore</span>
                 </Link>
               </li>
               <li>
-                <Link href="/lyrics" className="hover:text-encore-accent">
-                  Synced Lyrics
+                <Link
+                  href="/lyrics"
+                  className="group inline-flex items-center gap-1.5 transition-colors hover:text-encore-accent"
+                >
+                  <Mic2 className="sangeet-nav-icon h-3.5 w-3.5 text-encore-muted group-hover:text-encore-accent" />
+                  <span>Synced Lyrics</span>
                 </Link>
               </li>
               <li>
-                <Link href="/offline" className="hover:text-encore-accent">
-                  Offline Library
+                <Link
+                  href="/offline"
+                  className="group inline-flex items-center gap-1.5 transition-colors hover:text-encore-accent"
+                >
+                  <HardDriveDownload className="sangeet-nav-icon h-3.5 w-3.5 text-encore-muted group-hover:text-encore-accent" />
+                  <span>Offline Library</span>
                 </Link>
               </li>
             </ul>
@@ -105,32 +142,42 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
 
           {/* Platforms */}
           <div className="space-y-2.5 text-xs">
-            <p className="font-medium text-encore-muted">Downloads</p>
+            <p className="font-semibold text-encore-text">Downloads</p>
             <ul className="space-y-2">
               <li>
                 <a
                   href="/api/download/android"
-                  className="hover:text-encore-accent"
+                  className="group inline-flex items-center gap-1.5 transition-colors hover:text-encore-accent"
                 >
-                  Android APK
+                  <Smartphone className="sangeet-nav-icon h-3.5 w-3.5 text-encore-muted group-hover:text-encore-accent" />
+                  <span>Android APK</span>
                 </a>
               </li>
               <li>
                 <a
                   href="/api/download/windows"
-                  className="hover:text-encore-accent"
+                  className="group inline-flex items-center gap-1.5 transition-colors hover:text-encore-accent"
                 >
-                  Windows (Rust)
+                  <Laptop className="sangeet-nav-icon h-3.5 w-3.5 text-encore-muted group-hover:text-encore-accent" />
+                  <span>Windows (Rust)</span>
                 </a>
               </li>
               <li>
-                <Link href="/more" className="hover:text-encore-accent">
-                  All Features
+                <Link
+                  href="/more"
+                  className="group inline-flex items-center gap-1.5 transition-colors hover:text-encore-accent"
+                >
+                  <LayoutGrid className="sangeet-nav-icon h-3.5 w-3.5 text-encore-muted group-hover:text-encore-accent" />
+                  <span>All Features</span>
                 </Link>
               </li>
               <li>
-                <Link href="/auth" className="hover:text-encore-accent">
-                  Sign in
+                <Link
+                  href="/auth"
+                  className="group inline-flex items-center gap-1.5 transition-colors hover:text-encore-accent"
+                >
+                  <LogIn className="sangeet-nav-icon h-3.5 w-3.5 text-encore-muted group-hover:text-encore-accent" />
+                  <span>Sign in</span>
                 </Link>
               </li>
             </ul>
@@ -138,16 +185,17 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
 
           {/* Open Source */}
           <div className="space-y-2.5 text-xs">
-            <p className="font-medium text-encore-muted">Open Source</p>
+            <p className="font-semibold text-encore-text">Open Source</p>
             <ul className="space-y-2">
               <li>
                 <a
                   href="https://github.com/shasantx/sangeet"
                   target="_blank"
                   rel="noreferrer"
-                  className="hover:text-encore-accent"
+                  className="group inline-flex items-center gap-1.5 transition-colors hover:text-encore-accent"
                 >
-                  GitHub Repository
+                  <Github className="sangeet-nav-icon h-3.5 w-3.5 text-encore-muted group-hover:text-encore-accent" />
+                  <span>GitHub Repository</span>
                 </a>
               </li>
               <li>
@@ -155,9 +203,10 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
                   href="https://github.com/shasantx/sangeet/releases"
                   target="_blank"
                   rel="noreferrer"
-                  className="hover:text-encore-accent"
+                  className="group inline-flex items-center gap-1.5 transition-colors hover:text-encore-accent"
                 >
-                  Releases
+                  <Tag className="sangeet-nav-icon h-3.5 w-3.5 text-encore-muted group-hover:text-encore-accent" />
+                  <span>Releases</span>
                 </a>
               </li>
               <li>
@@ -165,9 +214,10 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
                   href="https://github.com/shasantx/sangeet/blob/main/LICENSE"
                   target="_blank"
                   rel="noreferrer"
-                  className="hover:text-encore-accent"
+                  className="group inline-flex items-center gap-1.5 transition-colors hover:text-encore-accent"
                 >
-                  MIT License
+                  <Scale className="sangeet-nav-icon h-3.5 w-3.5 text-encore-muted group-hover:text-encore-accent" />
+                  <span>MIT License</span>
                 </a>
               </li>
             </ul>
@@ -179,10 +229,13 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
               href="https://github.com/shasantx/sangeet"
               target="_blank"
               rel="noreferrer"
-              aria-label="Dhun on GitHub"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-encore-hairline bg-encore-elevated text-encore-text transition-colors duration-150 hover:border-encore-accent hover:bg-encore-accent hover:text-encore-on-accent"
+              aria-label="Sangeet on GitHub"
+              className="group flex h-10 w-10 items-center justify-center rounded-full border border-encore-hairline bg-encore-elevated text-encore-text transition-colors duration-150 hover:border-encore-accent hover:bg-encore-accent hover:text-encore-on-accent"
             >
-              <Github className="h-4 w-4" strokeWidth={1.8} />
+              <Github
+                className="sangeet-nav-icon h-4 w-4"
+                strokeWidth={1.8}
+              />
             </a>
           </div>
         </div>
@@ -204,8 +257,9 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
               github.com/shasantx/sangeet
             </a>
           </div>
-          <p className="font-mono text-[11px]">
-            © {new Date().getFullYear()} Shasant • MIT License
+          <p className="inline-flex items-center gap-1.5 font-mono text-[11px]">
+            <ShieldCheck className="h-3.5 w-3.5 text-encore-accent" />
+            <span>© {new Date().getFullYear()} Shasant • Sangeet v3.0 • MIT License</span>
           </p>
         </div>
       </div>

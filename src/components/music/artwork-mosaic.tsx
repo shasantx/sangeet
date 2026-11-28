@@ -103,12 +103,12 @@ export function ArtworkMosaic({
 
   const gradientClass =
     accent === "mint" || accent === "sapphire"
-      ? "bg-[#c41e2e]"
+      ? "bg-[#ff0000]"
       : accent === "forest" || accent === "midnight"
-        ? "bg-[#2a2624]"
+        ? "bg-[#282828]"
         : accent === "indigo"
-          ? "bg-[#8f6406]"
-          : "bg-[#e2363e]";
+          ? "bg-[#181818]"
+          : "bg-[#ff0000]";
 
   return (
     <div

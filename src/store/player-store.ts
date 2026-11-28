@@ -75,6 +75,8 @@ function fisherYates<T>(items: T[]): T[] {
   return arr;
 }
 
+const radioSeededIds = new Set<string>();
+
 export const usePlayerStore = create<PlayerState>()(
   persist(
     (set, get) => ({
@@ -399,9 +401,31 @@ export const usePlayerStore = create<PlayerState>()(
         if (get().radioLoading || !videoId) return;
         set({ radioLoading: true });
         try {
-          const res = await fetch(
-            `/api/music/radio?videoId=${encodeURIComponent(videoId)}`
-          );
+          const state = get();
+          // Chain from the last unseeded queue track on repeated Radio clicks so every click discovers fresh songs
+          let seedTrack = state.currentTrack;
+          let seedId = videoId;
+          if (radioSeededIds.has(videoId) && state.queue.length > 0) {
+            const unseeded = [...state.queue]
+              .reverse()
+              .find((t) => !radioSeededIds.has(t.id));
+            if (unseeded) {
+              seedTrack = unseeded;
+              seedId = unseeded.id;
+            }
+          }
+          radioSeededIds.add(seedId);
+          if (radioSeededIds.size > 40) {
+            const first = radioSeededIds.values().next().value;
+            if (first) radioSeededIds.delete(first);
+          }
+
+          const fallbackQ = seedTrack
+            ? `${seedTrack.artist} ${seedTrack.title}`.trim()
+            : "";
+          const params = new URLSearchParams({ videoId: seedId });
+          if (fallbackQ) params.set("q", fallbackQ);
+          const res = await fetch(`/api/music/radio?${params.toString()}`);
           if (!res.ok) return;
           const data = await res.json();
           const incoming: Track[] = Array.isArray(data?.tracks)

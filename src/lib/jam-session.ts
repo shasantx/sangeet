@@ -33,6 +33,7 @@ export interface JamMember {
 
 export interface JamStateMessage {
   seq: number;
+  hostId?: string;
   track: Track | null;
   trackShareable: boolean;
   queue: Track[];
@@ -67,13 +68,13 @@ export interface JamCallbacks {
 }
 
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-const HEARTBEAT_MS = 2000;
-const DRIFT_SECONDS = 0.4;
+const HEARTBEAT_MS = 3000;
+const DRIFT_SECONDS = 0.65;
 /** Fallback one-way travel time until the clock difference is measured. */
-const LATENCY_SECONDS = 0.15;
+const LATENCY_SECONDS = 0.08;
 const SYNC_CHECK_MS = 1000;
 /** After a correction, give the player time to settle before judging it again. */
-const CORRECTION_COOLDOWN_MS = 1500;
+const CORRECTION_COOLDOWN_MS = 2000;
 const PING_COUNT = 5;
 const PING_REFRESH_MS = 30000;
 /** Never extrapolate a position report further than this (covers stalls without a buffering flag). */
@@ -223,6 +224,14 @@ export class JamSession {
     this.memberId = crypto.randomUUID();
   }
 
+  private hostMemberId: string | null = null;
+  private isAuthoritativeHost(senderHostId?: string): boolean {
+    if (!senderHostId || typeof senderHostId !== "string") return false;
+    if (this.hostMemberId) return senderHostId === this.hostMemberId;
+    this.hostMemberId = senderHostId;
+    return true;
+  }
+
   async connect(): Promise<void> {
     this.cb.onStatus("connecting");
     try {
@@ -246,7 +255,12 @@ export class JamSession {
     channel.on("broadcast", { event: "pong" }, ({ payload }) =>
       this.handlePong(payload as { to: string; t0: number; hostNow: number })
     );
-    channel.on("broadcast", { event: "end" }, () => this.role === "guest" && this.end("The host ended the Jam."));
+    channel.on("broadcast", { event: "end" }, ({ payload }) => {
+      const endPayload = payload as { hostId?: string } | undefined;
+      if (this.role === "guest" && this.isAuthoritativeHost(endPayload?.hostId)) {
+        this.end("The host ended the Jam.");
+      }
+    });
 
     channel.subscribe(async (status) => {
       if (this.closed) return;
@@ -270,7 +284,7 @@ export class JamSession {
   /** Leave (guest) or end for everyone (host). */
   async leave(): Promise<void> {
     if (this.closed) return;
-    if (this.role === "host") await this.send("end", {});
+    if (this.role === "host") await this.send("end", { hostId: this.memberId });
     this.teardown();
   }
 
@@ -286,7 +300,7 @@ export class JamSession {
       this.progress.onChange(s, p);
       // A guest that just finished loading jumps straight to the host's live position.
       if (this.role === "guest" && p.isBuffering && !s.isBuffering) {
-        window.setTimeout(() => this.checkDrift(), 300);
+        window.setTimeout(() => this.checkDrift(), 50);
       }
     });
   }
@@ -303,9 +317,13 @@ export class JamSession {
     this.cb.onMembers(members);
 
     if (this.role === "guest") {
-      const hostHere = members.some((m) => m.role === "host");
-      if (hostHere) this.sawHost = true;
-      else if (this.sawHost) this.end("The host left, so the Jam ended.");
+      const host = members.find((m) => m.role === "host");
+      if (host) {
+        if (!this.hostMemberId) this.hostMemberId = host.id;
+        this.sawHost = true;
+      } else if (this.sawHost) {
+        this.end("The host left, so the Jam ended.");
+      }
     }
   }
 
@@ -345,14 +363,19 @@ export class JamSession {
     this.broadcastState();
     this.heartbeat = window.setInterval(() => this.broadcastState(), HEARTBEAT_MS);
     this.unsubPlayer = usePlayerStore.subscribe((s, p) => {
-      if (
+      const immediate =
         s.currentTrack?.id !== p.currentTrack?.id ||
         s.trackLoadNonce !== p.trackLoadNonce ||
         s.isPlaying !== p.isPlaying ||
         s.isBuffering !== p.isBuffering ||
-        s.seekNonce !== p.seekNonce ||
-        s.queue !== p.queue
-      ) {
+        s.seekNonce !== p.seekNonce;
+      if (immediate) {
+        if (this.broadcastTimer) {
+          window.clearTimeout(this.broadcastTimer);
+          this.broadcastTimer = null;
+        }
+        this.broadcastState();
+      } else if (s.queue !== p.queue) {
         this.scheduleBroadcast();
       }
     });
@@ -360,7 +383,7 @@ export class JamSession {
 
   private scheduleBroadcast() {
     if (this.broadcastTimer) window.clearTimeout(this.broadcastTimer);
-    this.broadcastTimer = window.setTimeout(() => this.broadcastState(), 150);
+    this.broadcastTimer = window.setTimeout(() => this.broadcastState(), 25);
   }
 
   private broadcastState() {
@@ -369,6 +392,7 @@ export class JamSession {
     const shared = s.currentTrack ? shareTrack(s.currentTrack) : null;
     const msg: JamStateMessage = {
       seq: ++this.seq,
+      hostId: this.memberId,
       track: shared,
       trackShareable: !s.currentTrack || Boolean(shared),
       queue: s.queue
@@ -515,6 +539,7 @@ export class JamSession {
 
   private handleState(msg: JamStateMessage, receivedAt = Date.now()) {
     if (this.role !== "guest" || !msg) return;
+    if (!this.isAuthoritativeHost(msg.hostId)) return;
     const prev = this.lastHost;
     if (prev && msg.seq <= prev.seq && msg.hostName === prev.hostName) return;
     this.lastHost = msg;
