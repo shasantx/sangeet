@@ -504,7 +504,11 @@ export function TopBar() {
             variant={theme === "dark" ? "dark" : "clear"}
             className="ml-1 flex h-11 shrink-0"
           >
-            <div className="flex h-full items-center gap-0.5 p-1">
+            <div
+              data-no-drag
+              onMouseDown={(e) => e.stopPropagation()}
+              className="flex h-full items-center gap-0.5 p-1"
+            >
               <button
                 type="button"
                 aria-label="Minimize window"

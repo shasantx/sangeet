@@ -1,44 +1,573 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Sangeet</title>
+    <meta name="theme-color" content="#0f0f0f" />
+    <title>Sangeet — Offline &amp; Downloaded Music</title>
     <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0f0f0f;
+        --surface: #181818;
+        --elevated: #282828;
+        --border: rgba(255, 255, 255, 0.1);
+        --divider: rgba(255, 255, 255, 0.08);
+        --text: #ffffff;
+        --muted: #aaaaaa;
+        --accent: #ff0000;
+        --accent-tint: rgba(255, 0, 0, 0.15);
+        font-family: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+      }
+      * { box-sizing: border-box; }
       html, body {
         margin: 0;
+        padding: 0;
         height: 100%;
-        background: #0d0c0b;
-        color: #f5f3f1;
-        font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        font-family: inherit;
+        -webkit-font-smoothing: antialiased;
+        overflow: hidden;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+      }
+      button, input { font: inherit; color: inherit; }
+      button { border: 0; background: none; cursor: pointer; }
+      .topbar {
+        height: 58px;
+        flex-shrink: 0;
         display: flex;
         align-items: center;
-        justify-content: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 0 14px;
+        background: rgba(15, 15, 15, 0.94);
+        border-bottom: 1px solid var(--border);
+        user-select: none;
       }
-      .card {
-        text-align: center;
-        padding: 24px;
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
       }
-      .badge {
-        width: 48px;
-        height: 48px;
+      .brand-badge {
+        width: 32px;
+        height: 32px;
         border-radius: 999px;
-        background: #e2363e;
-        color: #ffffff;
-        font-weight: 900;
-        font-size: 22px;
+        background: var(--accent);
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+        font-size: 15px;
+      }
+      .top-right {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .pill {
         display: inline-flex;
         align-items: center;
-        justify-content: center;
-        margin-bottom: 12px;
+        gap: 6px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        font-size: 12px;
+        color: var(--muted);
       }
-      p { color: #a8a29e; font-size: 14px; }
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: #f59e0b;
+      }
+      .dot.online { background: #4caf50; }
+      .win-controls {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 3px;
+        border-radius: 999px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+      }
+      .win-btn {
+        width: 34px;
+        height: 34px;
+        border-radius: 999px;
+        display: grid;
+        place-items: center;
+        color: var(--muted);
+        transition: background 140ms ease, color 140ms ease;
+      }
+      .win-btn:hover { background: var(--elevated); color: var(--text); }
+      .win-btn.close:hover { background: var(--accent); color: #fff; }
+      .main {
+        flex: 1;
+        overflow-y: auto;
+        padding: 20px 24px 120px;
+      }
+      .container {
+        max-width: 980px;
+        margin: 0 auto;
+      }
+      .hero {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 22px;
+        border-radius: 16px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+      }
+      .hero h1 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      .hero p {
+        margin: 6px 0 0;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 38px;
+        padding: 0 15px;
+        border-radius: 999px;
+        font-size: 12.5px;
+        font-weight: 600;
+        background: var(--elevated);
+        border: 1px solid var(--border);
+        transition: background 140ms ease, transform 100ms ease;
+      }
+      .btn:hover:not(:disabled) { background: #333333; }
+      .btn:active:not(:disabled) { transform: scale(0.97); }
+      .btn:disabled { opacity: 0.45; cursor: default; }
+      .btn-primary {
+        background: var(--accent);
+        color: #fff;
+        border-color: transparent;
+      }
+      .btn-primary:hover:not(:disabled) { background: #ff1a1a; }
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 18px 0 12px;
+      }
+      .search {
+        flex: 1;
+        max-width: 380px;
+        height: 38px;
+        padding: 0 14px;
+        border-radius: 999px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        font-size: 13px;
+        outline: none;
+      }
+      .search:focus { border-color: var(--accent); }
+      .count { font-size: 12px; color: var(--muted); }
+      .list {
+        border-radius: 16px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        overflow: hidden;
+      }
+      .row {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 32px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 12px;
+        padding: 11px 16px;
+        text-align: left;
+        border-bottom: 1px solid var(--divider);
+        transition: background 120ms ease;
+      }
+      .row:last-child { border-bottom: 0; }
+      .row:hover { background: rgba(255, 255, 255, 0.05); }
+      .row.active { background: var(--accent-tint); }
+      .idx { font-size: 12px; color: var(--muted); text-align: center; }
+      .row.active .idx, .row.active .title { color: var(--accent); }
+      .meta { min-width: 0; }
+      .title { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .artist { font-size: 12px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .badge {
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: var(--elevated);
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .empty {
+        padding: 48px 20px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .dock {
+        position: fixed;
+        inset: auto 0 0;
+        background: rgba(15, 15, 15, 0.96);
+        border-top: 1px solid var(--border);
+        padding: 10px 20px 14px;
+      }
+      .dock-inner {
+        max-width: 980px;
+        margin: 0 auto;
+        display: grid;
+        gap: 8px;
+      }
+      .seek-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 11px;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      input[type="range"] {
+        -webkit-appearance: none;
+        appearance: none;
+        flex: 1;
+        height: 4px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.2);
+        outline: none;
+        cursor: pointer;
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 12px;
+        height: 12px;
+        border-radius: 999px;
+        background: var(--accent);
+      }
+      .dock-main {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .now { min-width: 0; flex: 1; }
+      .now-title { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .now-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .controls { display: flex; align-items: center; gap: 6px; }
+      .icon-btn {
+        width: 36px;
+        height: 36px;
+        border-radius: 999px;
+        display: grid;
+        place-items: center;
+        color: var(--muted);
+      }
+      .icon-btn:hover { background: var(--elevated); color: var(--text); }
+      .icon-btn.on { color: var(--accent); }
+      .play-btn {
+        width: 42px;
+        height: 42px;
+        border-radius: 999px;
+        background: var(--accent);
+        color: #fff;
+        display: grid;
+        place-items: center;
+      }
+      .vol { display: flex; align-items: center; gap: 8px; width: 120px; color: var(--muted); font-size: 12px; }
     </style>
   </head>
   <body>
-    <div class="card">
-      <div class="badge">S</div>
-      <p>Connecting to Sangeet Studio…</p>
-    </div>
+    <header class="topbar" data-tauri-drag-region>
+      <div class="brand">
+        <span class="brand-badge">S</span>
+        <span>Sangeet Offline</span>
+      </div>
+      <div class="top-right" data-no-drag>
+        <span class="pill"><span id="netDot" class="dot"></span><span id="netLabel">Offline mode</span></span>
+        <button id="reconnectBtn" class="btn" type="button" style="height:34px;padding:0 12px;">Reconnect</button>
+        <div class="win-controls">
+          <button id="minBtn" class="win-btn" type="button" aria-label="Minimize window" title="Minimize">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+          <button id="maxBtn" class="win-btn" type="button" aria-label="Maximize or restore window" title="Maximize">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+          </button>
+          <button id="closeBtn" class="win-btn close" type="button" aria-label="Close to tray" title="Close to tray">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main">
+      <div class="container">
+        <section class="hero">
+          <div>
+            <h1>Downloaded &amp; Local Music</h1>
+            <p>No internet connection detected. Playing songs saved in Music/Sangeet and your local library.</p>
+          </div>
+          <div class="actions">
+            <button id="playAllBtn" class="btn btn-primary" type="button" disabled>Play all</button>
+            <button id="shuffleAllBtn" class="btn" type="button" disabled>Shuffle</button>
+            <button id="scanBtn" class="btn" type="button">Rescan</button>
+            <button id="folderBtn" class="btn" type="button">Open folder</button>
+          </div>
+        </section>
+
+        <div class="toolbar">
+          <input id="searchInput" class="search" type="search" placeholder="Filter downloaded songs by title or artist..." />
+          <span id="countLabel" class="count">Scanning...</span>
+        </div>
+
+        <section id="trackList" class="list"></section>
+      </div>
+    </main>
+
+    <footer class="dock">
+      <div class="dock-inner">
+        <div class="seek-row">
+          <span id="timeCur">0:00</span>
+          <input id="seekRange" type="range" min="0" max="100" step="0.5" value="0" />
+          <span id="timeDur">0:00</span>
+        </div>
+        <div class="dock-main">
+          <div class="now">
+            <div id="nowTitle" class="now-title">No track selected</div>
+            <div id="nowArtist" class="now-sub">Click any downloaded song to play offline</div>
+          </div>
+          <div class="controls">
+            <button id="shuffleBtn" class="icon-btn" type="button" title="Shuffle">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+            </button>
+            <button id="prevBtn" class="icon-btn" type="button" title="Previous">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+            </button>
+            <button id="playPauseBtn" class="play-btn" type="button" title="Play / Pause" aria-label="Play">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l15 8-15 8z"/></svg>
+            </button>
+            <button id="nextBtn" class="icon-btn" type="button" title="Next">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+            </button>
+          </div>
+          <div class="vol">
+            <span>Vol</span>
+            <input id="volRange" type="range" min="0" max="1" step="0.02" value="0.9" />
+          </div>
+        </div>
+      </div>
+    </footer>
+
+    <audio id="audio" preload="metadata"></audio>
+
+    <script>
+      (function () {
+        const audio = document.getElementById("audio");
+        const listEl = document.getElementById("trackList");
+        const countEl = document.getElementById("countLabel");
+        const searchEl = document.getElementById("searchInput");
+        const playAllBtn = document.getElementById("playAllBtn");
+        const shuffleAllBtn = document.getElementById("shuffleAllBtn");
+        const scanBtn = document.getElementById("scanBtn");
+        const folderBtn = document.getElementById("folderBtn");
+        const reconnectBtn = document.getElementById("reconnectBtn");
+        const netDot = document.getElementById("netDot");
+        const netLabel = document.getElementById("netLabel");
+        const nowTitle = document.getElementById("nowTitle");
+        const nowArtist = document.getElementById("nowArtist");
+        const timeCur = document.getElementById("timeCur");
+        const timeDur = document.getElementById("timeDur");
+        const seekRange = document.getElementById("seekRange");
+        const volRange = document.getElementById("volRange");
+        const playPauseBtn = document.getElementById("playPauseBtn");
+        const prevBtn = document.getElementById("prevBtn");
+        const nextBtn = document.getElementById("nextBtn");
+        const shuffleBtn = document.getElementById("shuffleBtn");
+
+        const PLAY_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4l15 8-15 8z"/></svg>';
+        const PAUSE_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+
+        let tracks = [];
+        let filtered = [];
+        let currentIdx = -1;
+        let shuffle = false;
+        let currentBlobUrl = null;
+
+        document.getElementById("minBtn").addEventListener("click", () => window.SangeetDesktop?.minimizeWindow?.());
+        document.getElementById("maxBtn").addEventListener("click", () => window.SangeetDesktop?.toggleMaximizeWindow?.());
+        document.getElementById("closeBtn").addEventListener("click", () => window.SangeetDesktop?.closeWindow?.());
+        folderBtn.addEventListener("click", () => window.SangeetDesktop?.openDownloadsFolder?.());
+        reconnectBtn.addEventListener("click", () => window.SangeetDesktop?.reconnectOnline?.());
+
+        function syncNet() {
+          const online = navigator.onLine;
+          netDot.className = "dot" + (online ? " online" : "");
+          netLabel.textContent = online ? "Connection restored" : "Offline mode";
+        }
+        syncNet();
+        window.addEventListener("online", syncNet);
+        window.addEventListener("offline", syncNet);
+
+        function fmt(sec) {
+          if (!Number.isFinite(sec) || sec <= 0) return "0:00";
+          const s = Math.floor(sec);
+          return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+        }
+
+        function mimeFor(path) {
+          const lower = String(path || "").toLowerCase();
+          if (lower.endsWith(".m4a") || lower.endsWith(".aac")) return "audio/mp4";
+          if (lower.endsWith(".flac")) return "audio/flac";
+          if (lower.endsWith(".wav")) return "audio/wav";
+          if (lower.endsWith(".ogg") || lower.endsWith(".opus")) return "audio/ogg";
+          return "audio/mpeg";
+        }
+
+        function render() {
+          const q = searchEl.value.trim().toLowerCase();
+          filtered = q
+            ? tracks.filter((t) => (t.title + " " + t.artist + " " + (t.album || "")).toLowerCase().includes(q))
+            : tracks.slice();
+          countEl.textContent = filtered.length + (filtered.length === 1 ? " song" : " songs");
+          playAllBtn.disabled = filtered.length === 0;
+          shuffleAllBtn.disabled = filtered.length === 0;
+
+          if (!filtered.length) {
+            listEl.innerHTML = '<div class="empty">No downloaded or local audio files found in Music/Sangeet yet.</div>';
+            return;
+          }
+          listEl.innerHTML = "";
+          filtered.forEach((t, idx) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "row" + (currentIdx >= 0 && tracks[currentIdx] && tracks[currentIdx].id === t.id ? " active" : "");
+            btn.innerHTML =
+              '<span class="idx">' + (idx + 1) + '</span>' +
+              '<span class="meta"><div class="title"></div><div class="artist"></div></span>' +
+              '<span class="badge"></span>';
+            btn.querySelector(".title").textContent = t.title || "Untitled";
+            btn.querySelector(".artist").textContent = t.artist || "Local Music";
+            btn.querySelector(".badge").textContent = t.album || "Music";
+            btn.addEventListener("click", () => playById(t.id));
+            listEl.appendChild(btn);
+          });
+        }
+
+        async function playIndex(index) {
+          if (index < 0 || index >= tracks.length) return;
+          const track = tracks[index];
+          currentIdx = index;
+          nowTitle.textContent = track.title || "Untitled";
+          nowArtist.textContent = track.artist || "Local Music";
+          render();
+          try {
+            const raw = await window.SangeetDesktop.readLocalAudio(track.path);
+            if (currentBlobUrl) {
+              URL.revokeObjectURL(currentBlobUrl);
+              currentBlobUrl = null;
+            }
+            const bytes = raw instanceof ArrayBuffer ? raw : new Uint8Array(raw);
+            currentBlobUrl = URL.createObjectURL(new Blob([bytes], { type: mimeFor(track.path) }));
+            audio.src = currentBlobUrl;
+            audio.volume = Number(volRange.value) || 0.9;
+            await audio.play();
+          } catch {
+            nowArtist.textContent = "Could not play this file";
+          }
+        }
+
+        function playById(id) {
+          const idx = tracks.findIndex((t) => t.id === id);
+          if (idx >= 0) void playIndex(idx);
+        }
+
+        async function scan() {
+          countEl.textContent = "Scanning Music folder...";
+          try {
+            const res = await window.SangeetDesktop.scanLocalAudio();
+            tracks = Array.isArray(res) ? res : [];
+          } catch {
+            tracks = [];
+          }
+          render();
+        }
+
+        audio.addEventListener("play", () => {
+          playPauseBtn.innerHTML = PAUSE_SVG;
+          playPauseBtn.setAttribute("aria-label", "Pause");
+        });
+        audio.addEventListener("pause", () => {
+          playPauseBtn.innerHTML = PLAY_SVG;
+          playPauseBtn.setAttribute("aria-label", "Play");
+        });
+        audio.addEventListener("timeupdate", () => {
+          timeCur.textContent = fmt(audio.currentTime);
+          if (Number.isFinite(audio.duration) && audio.duration > 0) {
+            timeDur.textContent = fmt(audio.duration);
+            seekRange.max = String(audio.duration);
+            seekRange.value = String(audio.currentTime);
+          }
+        });
+        audio.addEventListener("ended", () => nextBtn.click());
+
+        seekRange.addEventListener("input", () => {
+          audio.currentTime = Number(seekRange.value) || 0;
+        });
+        volRange.addEventListener("input", () => {
+          audio.volume = Number(volRange.value) || 0;
+        });
+        playPauseBtn.addEventListener("click", () => {
+          if (!audio.src && tracks.length) { void playIndex(0); return; }
+          if (audio.paused) void audio.play(); else audio.pause();
+        });
+        prevBtn.addEventListener("click", () => {
+          if (!tracks.length) return;
+          if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+          void playIndex((currentIdx - 1 + tracks.length) % tracks.length);
+        });
+        nextBtn.addEventListener("click", () => {
+          if (!tracks.length) return;
+          const next = shuffle && tracks.length > 1
+            ? Math.floor(Math.random() * tracks.length)
+            : (currentIdx + 1) % tracks.length;
+          void playIndex(next);
+        });
+        shuffleBtn.addEventListener("click", () => {
+          shuffle = !shuffle;
+          shuffleBtn.classList.toggle("on", shuffle);
+        });
+        playAllBtn.addEventListener("click", () => {
+          if (filtered.length) playById(filtered[0].id);
+        });
+        shuffleAllBtn.addEventListener("click", () => {
+          shuffle = true;
+          shuffleBtn.classList.add("on");
+          if (filtered.length) playById(filtered[Math.floor(Math.random() * filtered.length)].id);
+        });
+        scanBtn.addEventListener("click", scan);
+        searchEl.addEventListener("input", render);
+
+        void scan();
+      })();
+    </script>
   </body>
 </html>

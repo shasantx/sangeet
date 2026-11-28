@@ -184,20 +184,61 @@ export function getAndroidBridge(): SangeetAndroidBridge | null {
 
 export function getWindowsBridge(): SangeetDesktopBridge | null {
   if (typeof window === "undefined") return null;
+  const tauriInvoke =
+    window.__TAURI__?.core?.invoke || window.__TAURI_INTERNALS__?.invoke;
+  const invokeWindowFallback = (cmd: string, args: Record<string, unknown> = {}) => {
+    if (typeof tauriInvoke === "function") {
+      return tauriInvoke<void>(cmd, args);
+    }
+    return Promise.resolve();
+  };
+
   const bridge = window.SangeetDesktop;
   if (
     bridge &&
     typeof bridge.isNativeApp === "function" &&
     bridge.isNativeApp()
   ) {
-    return bridge;
+    return {
+      ...bridge,
+      setSystemTheme: (theme: string) => {
+        try {
+          const maybePromise = bridge.setSystemTheme?.(theme) as unknown as Promise<void> | undefined;
+          if (maybePromise && typeof maybePromise.catch === "function") {
+            void maybePromise.catch(() =>
+              invokeWindowFallback("plugin:window|set_theme", { value: theme }).catch(() => {})
+            );
+          }
+        } catch {
+          void invokeWindowFallback("plugin:window|set_theme", { value: theme }).catch(() => {});
+        }
+      },
+      minimizeWindow: () =>
+        (bridge.minimizeWindow
+          ? Promise.resolve(bridge.minimizeWindow())
+          : Promise.reject(new Error("missing"))
+        ).catch(() => invokeWindowFallback("plugin:window|minimize")),
+      toggleMaximizeWindow: () =>
+        (bridge.toggleMaximizeWindow
+          ? Promise.resolve(bridge.toggleMaximizeWindow())
+          : Promise.reject(new Error("missing"))
+        ).catch(() => invokeWindowFallback("plugin:window|toggle_maximize")),
+      closeWindow: () =>
+        (bridge.closeWindow
+          ? Promise.resolve(bridge.closeWindow())
+          : Promise.reject(new Error("missing"))
+        ).catch(() => invokeWindowFallback("plugin:window|hide"))
+    };
   }
-  const tauriInvoke =
-    window.__TAURI__?.core?.invoke || window.__TAURI_INTERNALS__?.invoke;
   if (typeof tauriInvoke === "function") {
     return {
       isNativeApp: () => true,
       platform: "windows",
+      setSystemTheme: (theme: string) => {
+        void tauriInvoke<void>("set_window_theme", { theme }).catch(() =>
+          tauriInvoke<void>("plugin:window|set_theme", { value: theme }).catch(() => {})
+        );
+      },
       scanLocalAudio: () =>
         tauriInvoke<ScannedDeviceTrack[]>("scan_local_audio"),
       downloadAudioTrack: (payload) =>
@@ -209,9 +250,18 @@ export function getWindowsBridge(): SangeetDesktopBridge | null {
         }>("download_audio_track", { payload }),
       saveAudioBytes: saveAudioBytesVia(tauriInvoke),
       openDownloadsFolder: () => tauriInvoke<void>("open_downloads_folder"),
-      minimizeWindow: () => tauriInvoke<void>("window_minimize"),
-      toggleMaximizeWindow: () => tauriInvoke<void>("window_toggle_maximize"),
-      closeWindow: () => tauriInvoke<void>("window_close")
+      minimizeWindow: () =>
+        tauriInvoke<void>("window_minimize").catch(() =>
+          tauriInvoke<void>("plugin:window|minimize")
+        ),
+      toggleMaximizeWindow: () =>
+        tauriInvoke<void>("window_toggle_maximize").catch(() =>
+          tauriInvoke<void>("plugin:window|toggle_maximize")
+        ),
+      closeWindow: () =>
+        tauriInvoke<void>("window_close").catch(() =>
+          tauriInvoke<void>("plugin:window|hide")
+        )
     };
   }
   return null;

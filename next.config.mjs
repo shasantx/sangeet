@@ -19,7 +19,7 @@ const cspDirectives = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: data: https:",
-  `connect-src 'self'${isProd ? "" : " ws: wss: http://localhost:* http://127.0.0.1:*"} https://api.audius.co https://*.audius.co https://lrclib.net https://sponsor.ajay.app https://music.youtube.com https://www.youtube.com https://api.github.com${supabaseOrigins}`,
+  `connect-src 'self' http://ipc.localhost https://ipc.localhost ipc:${isProd ? "" : " ws: wss: http://localhost:* http://127.0.0.1:*"} https://api.audius.co https://*.audius.co https://lrclib.net https://sponsor.ajay.app https://music.youtube.com https://www.youtube.com https://api.github.com${supabaseOrigins}`,
   "frame-src https://www.youtube.com https://www.youtube-nocookie.com",
   "font-src 'self' data:",
   "worker-src 'self' blob:",

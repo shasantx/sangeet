@@ -48,21 +48,25 @@ const config: Config = {
       },
       fontFamily: {
         sans: [
+          "var(--font-sangeet-sans)",
+          "Plus Jakarta Sans",
           "Aakriti",
-          "var(--font-sans)",
           "system-ui",
           "-apple-system",
           "BlinkMacSystemFont",
           "Segoe UI",
+          "Roboto",
           "sans-serif"
         ],
         mono: [
+          "var(--font-sangeet-sans)",
+          "Plus Jakarta Sans",
           "Aakriti",
-          "var(--font-sans)",
           "system-ui",
           "-apple-system",
           "BlinkMacSystemFont",
           "Segoe UI",
+          "Roboto",
           "sans-serif"
         ]
       },

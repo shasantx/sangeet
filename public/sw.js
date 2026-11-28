@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "sangeet-v2-";
-const CACHE_NAME = `${CACHE_PREFIX}shell-1`;
+const CACHE_NAME = `${CACHE_PREFIX}shell-2`;
 const SHELL_URLS = [
   "/offline.html",
   "/manifest.json",
@@ -46,8 +46,12 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  // Never intercept or cache authentication or API endpoints
-  if (url.pathname.startsWith("/api/auth/") || url.pathname.startsWith("/api/")) {
+  // Never intercept or cache authentication, API endpoints, or hashed Next.js static assets (CSS/fonts/JS)
+  if (
+    url.pathname.startsWith("/api/auth/") ||
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/_next/static/")
+  ) {
     return;
   }
 

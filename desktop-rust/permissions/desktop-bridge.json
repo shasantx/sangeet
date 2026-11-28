@@ -1,0 +1,19 @@
+{
+  "identifier": "allow-sangeet-bridge",
+  "description": "Allow Sangeet desktop bridge commands on trusted Sangeet web origins",
+  "commands": {
+    "allow": [
+      "scan_local_audio",
+      "read_local_audio",
+      "download_audio_track",
+      "save_audio_bytes",
+      "set_window_theme",
+      "window_minimize",
+      "window_toggle_maximize",
+      "window_close",
+      "window_start_dragging",
+      "open_downloads_folder",
+      "reconnect_online"
+    ]
+  }
+}

@@ -357,7 +357,11 @@ export function PlaybackEngine() {
             now > loadGraceUntilRef.current &&
             hasEnteredPlayingRef.current
           ) {
-            store.setIsPlaying(false);
+            // Hidden YouTube IFrame cannot be paused by the user directly; if store.isPlaying is true,
+            // resume gently instead of letting focus/visibility/compositor hiccups kill playback.
+            try {
+              playerRef.current.playVideo?.();
+            } catch {}
           }
         } catch {}
       }
@@ -558,17 +562,22 @@ export function PlaybackEngine() {
                 return;
               }
               // Because the YouTube IFrame is hidden & pointer-events-none, a user cannot click pause inside it.
-              // If store.isPlaying is still true, auto-recover spurious browser/layout pauses during navigation.
+              // Every legitimate pause (UI button, Space, MediaSession, sleep timer, Jam) sets store.isPlaying=false first.
+              // Therefore, PAUSED while store.isPlaying===true is a spurious browser/WebView2 occlusion or layout pause.
               if (fresh.isPlaying) {
-                if (now - lastSpuriousPauseAtRef.current > 3000) {
+                if (now - lastSpuriousPauseAtRef.current > 5000) {
                   spuriousPauseCountRef.current = 0;
                 }
-                if (spuriousPauseCountRef.current < 2) {
+                if (spuriousPauseCountRef.current < 8) {
                   spuriousPauseCountRef.current += 1;
                   lastSpuriousPauseAtRef.current = now;
-                  try {
-                    playerRef.current?.playVideo?.();
-                  } catch {}
+                  window.setTimeout(() => {
+                    if (usePlayerStore.getState().isPlaying) {
+                      try {
+                        playerRef.current?.playVideo?.();
+                      } catch {}
+                    }
+                  }, 60);
                   return;
                 }
               }
@@ -1199,7 +1208,13 @@ export function PlaybackEngine() {
       const player = usePlayerStore.getState();
 
       if (e.code === "Space") {
-        if (target?.tagName === "BUTTON" || target?.tagName === "A") return;
+        if (
+          target?.closest(
+            'button, a, [role="button"], [role="slider"], [role="tab"], [role="menuitem"], [role="switch"], summary'
+          )
+        ) {
+          return;
+        }
         e.preventDefault();
         player.togglePlay();
       } else if (e.key === "m" || e.key === "M") {
@@ -1328,7 +1343,7 @@ export function PlaybackEngine() {
       {/* Non-zero opacity 200x200 viewport-safe YouTube audio host (prevents Chrome/YT visibility throttling) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed bottom-0 right-0 z-0 h-[200px] w-[200px] overflow-hidden opacity-[0.01]"
+        className="pointer-events-none fixed bottom-0 right-0 z-[1] h-[200px] w-[200px] overflow-hidden opacity-[0.01]"
       >
         <div ref={hostRef} className="h-[200px] w-[200px]" />
       </div>

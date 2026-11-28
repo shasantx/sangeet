@@ -27,11 +27,17 @@ const DESKTOP_BRIDGE_INIT_SCRIPT: &str = r#"
     if (typeof fn !== 'function') return Promise.reject(new Error('Tauri bridge unavailable'));
     return options ? fn(cmd, args || {}, options) : fn(cmd, args || {});
   };
+  const invokeWithFallback = (primaryCmd, primaryArgs, fallbackCmd, fallbackArgs) =>
+    invoke(primaryCmd, primaryArgs).catch(() => invoke(fallbackCmd, fallbackArgs));
   window.SangeetDesktop = {
     isNativeApp: () => true,
     platform: 'windows',
-    setSystemTheme: (theme) => invoke('set_window_theme', { theme: String(theme || 'dark') }).catch(() => {}),
+    setSystemTheme: (theme) => {
+      const t = String(theme || 'dark');
+      return invokeWithFallback('set_window_theme', { theme: t }, 'plugin:window|set_theme', { value: t }).catch(() => {});
+    },
     scanLocalAudio: () => invoke('scan_local_audio'),
+    readLocalAudio: (path) => invoke('read_local_audio', { path: String(path || '') }),
     downloadAudioTrack: (payload) => invoke('download_audio_track', { payload }),
     saveAudioBytes: (meta, bytes) => invoke('save_audio_bytes', bytes, {
       headers: {
@@ -40,10 +46,11 @@ const DESKTOP_BRIDGE_INIT_SCRIPT: &str = r#"
       }
     }),
     openDownloadsFolder: () => invoke('open_downloads_folder'),
-    minimizeWindow: () => invoke('window_minimize'),
-    toggleMaximizeWindow: () => invoke('window_toggle_maximize'),
-    closeWindow: () => invoke('window_close'),
-    startDragging: () => invoke('window_start_dragging')
+    reconnectOnline: () => invoke('reconnect_online'),
+    minimizeWindow: () => invokeWithFallback('window_minimize', {}, 'plugin:window|minimize', {}),
+    toggleMaximizeWindow: () => invokeWithFallback('window_toggle_maximize', {}, 'plugin:window|toggle_maximize', {}),
+    closeWindow: () => invokeWithFallback('window_close', {}, 'plugin:window|hide', {}),
+    startDragging: () => invokeWithFallback('window_start_dragging', {}, 'plugin:window|start_dragging', {})
   };
 
   // Native frameless window drag + double-click maximize on [data-tauri-drag-region]
@@ -53,11 +60,11 @@ const DESKTOP_BRIDGE_INIT_SCRIPT: &str = r#"
     const target = e.target;
     if (!(target instanceof Element)) return;
     if (!target.closest('[data-tauri-drag-region]')) return;
-    if (target.closest('button, a, input, textarea, select, [role="button"], .lg-surface')) return;
+    if (target.closest('button, a, input, textarea, select, [role="button"], .lg-surface, [data-no-drag]')) return;
     if (e.detail === 2) {
-      invoke('window_toggle_maximize').catch(() => {});
+      window.SangeetDesktop.toggleMaximizeWindow().catch(() => {});
     } else {
-      invoke('window_start_dragging').catch(() => {});
+      window.SangeetDesktop.startDragging().catch(() => {});
     }
   });
 })();
@@ -435,6 +442,55 @@ fn open_downloads_folder() {
     }
 }
 
+#[tauri::command]
+fn read_local_audio(path: String) -> Result<tauri::ipc::Response, String> {
+    let candidate = PathBuf::from(path.trim());
+    if !is_audio_extension(&candidate) {
+        return Err("Unsupported audio file type.".to_string());
+    }
+    let canonical = fs::canonicalize(&candidate).map_err(|_| "Audio file not found.".to_string())?;
+    let home = std::env::var("USERPROFILE")
+        .or_else(|_| std::env::var("HOME"))
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("."));
+    let allowed_roots = [home.join("Music"), home.join("Downloads").join("Sangeet")];
+    let is_allowed = allowed_roots
+        .iter()
+        .filter_map(|root| fs::canonicalize(root).ok())
+        .any(|root| canonical.starts_with(&root));
+    if !is_allowed {
+        return Err("Audio path is outside allowed music folders.".to_string());
+    }
+    let bytes = fs::read(&canonical).map_err(|e| format!("Failed to read audio file: {e}"))?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+#[tauri::command]
+fn reconnect_online(window: tauri::WebviewWindow) {
+    let url_str = resolve_app_url();
+    if let Ok(url) = url_str.parse::<tauri::Url>() {
+        let _ = window.navigate(url);
+    }
+}
+
+fn is_app_url_reachable(url: &tauri::Url) -> bool {
+    use std::net::{TcpStream, ToSocketAddrs};
+    use std::time::Duration;
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    let port = url.port_or_known_default().unwrap_or(443);
+    let Ok(addrs) = (host, port).to_socket_addrs() else {
+        return false;
+    };
+    for addr in addrs.take(3) {
+        if TcpStream::connect_timeout(&addr, Duration::from_millis(1800)).is_ok() {
+            return true;
+        }
+    }
+    false
+}
+
 fn resolve_app_url() -> String {
     if let Ok(custom) = std::env::var("SANGEET_APP_URL") {
         let trimmed = custom.trim();
@@ -522,6 +578,7 @@ fn main() {
         }))
         .invoke_handler(tauri::generate_handler![
             scan_local_audio,
+            read_local_audio,
             download_audio_track,
             save_audio_bytes,
             set_window_theme,
@@ -529,13 +586,19 @@ fn main() {
             window_toggle_maximize,
             window_close,
             window_start_dragging,
-            open_downloads_folder
+            open_downloads_folder,
+            reconnect_online
         ])
         .setup(move |app| {
+            let initial_url = if is_app_url_reachable(&app_url) {
+                WebviewUrl::External(app_url.clone())
+            } else {
+                WebviewUrl::App("index.html".into())
+            };
             let main_window = WebviewWindowBuilder::new(
                 app,
                 "main",
-                WebviewUrl::External(app_url.clone()),
+                initial_url,
             )
             .title("Sangeet")
             .decorations(false)
