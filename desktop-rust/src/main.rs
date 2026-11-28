@@ -42,8 +42,24 @@ const DESKTOP_BRIDGE_INIT_SCRIPT: &str = r#"
     openDownloadsFolder: () => invoke('open_downloads_folder'),
     minimizeWindow: () => invoke('window_minimize'),
     toggleMaximizeWindow: () => invoke('window_toggle_maximize'),
-    closeWindow: () => invoke('window_close')
+    closeWindow: () => invoke('window_close'),
+    startDragging: () => invoke('window_start_dragging')
   };
+
+  // Native frameless window drag + double-click maximize on [data-tauri-drag-region]
+  // while never swallowing clicks on interactive buttons, links, inputs, or glass controls.
+  document.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    const target = e.target;
+    if (!(target instanceof Element)) return;
+    if (!target.closest('[data-tauri-drag-region]')) return;
+    if (target.closest('button, a, input, textarea, select, [role="button"], .lg-surface')) return;
+    if (e.detail === 2) {
+      invoke('window_toggle_maximize').catch(() => {});
+    } else {
+      invoke('window_start_dragging').catch(() => {});
+    }
+  });
 })();
 "#;
 
@@ -405,6 +421,11 @@ fn window_close(window: tauri::WebviewWindow) {
 }
 
 #[tauri::command]
+fn window_start_dragging(window: tauri::WebviewWindow) {
+    let _ = window.start_dragging();
+}
+
+#[tauri::command]
 fn open_downloads_folder() {
     let dir = resolve_sangeet_music_dir();
     let _ = fs::create_dir_all(&dir);
@@ -507,6 +528,7 @@ fn main() {
             window_minimize,
             window_toggle_maximize,
             window_close,
+            window_start_dragging,
             open_downloads_folder
         ])
         .setup(move |app| {

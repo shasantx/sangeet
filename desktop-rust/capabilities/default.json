@@ -1,6 +1,25 @@
 {
   "identifier": "default",
-  "description": "Default capabilities for Sangeet Rust desktop app",
+  "description": "Default capabilities for Sangeet Rust desktop app (allows IPC & window controls on hosted Sangeet web origins)",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "remote": {
+    "urls": [
+      "https://sangeet.shasant.xyz/*",
+      "https://*.sangeet.shasant.xyz/*",
+      "https://*.vercel.app/*",
+      "http://localhost:*/*",
+      "http://127.0.0.1:*/*"
+    ]
+  },
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-minimize",
+    "core:window:allow-maximize",
+    "core:window:allow-unmaximize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-hide",
+    "core:window:allow-close",
+    "core:window:allow-set-theme"
+  ]
 }
