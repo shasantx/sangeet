@@ -560,7 +560,8 @@ public final class MainActivity extends AppCompatActivity {
 
         /**
          * Dhun EQ + spatial sound for the native player.
-         * gainsCsv = five dB values (60 Hz … 14 kHz); spatial = "off" | "natural" | "immersive".
+         * gainsCsv = five dB values (60 Hz … 14 kHz);
+         * spatial = "off" | "natural" | "immersive" | "8d:<seconds per circle>".
          */
         @JavascriptInterface
         public void setAudioEffects(boolean eqEnabled, String gainsCsv, String spatial) {
@@ -572,6 +573,14 @@ public final class MainActivity extends AppCompatActivity {
                 }
             }
             DhunAudioEffects.setEqualizer(eqEnabled, gains);
+            if (spatial != null && (spatial.equals("8d") || spatial.startsWith("8d:"))) {
+                double seconds = 8;
+                if (spatial.startsWith("8d:")) {
+                    try { seconds = Double.parseDouble(spatial.substring(3).trim()); } catch (NumberFormatException ignored) {}
+                }
+                DhunAudioEffects.setSpatialMode(DhunAudioEffects.SPATIAL_8D, seconds);
+                return;
+            }
             DhunAudioEffects.setSpatialMode("immersive".equals(spatial) ? DhunAudioEffects.SPATIAL_IMMERSIVE
                     : "natural".equals(spatial) ? DhunAudioEffects.SPATIAL_NATURAL : DhunAudioEffects.SPATIAL_OFF);
         }

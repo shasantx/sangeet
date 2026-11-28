@@ -27,7 +27,7 @@ import { useAudioFormat } from "@/store/audio-format-store";
 import { getCurrentMoodProfile, useMoodLearning } from "@/store/listening-store";
 import { SLOT_LABEL, describeProfile } from "@/lib/mood-engine";
 import { describeFormat, usePlaybackInfoStore } from "@/store/playback-info-store";
-import type { SpatialMode } from "@/lib/audio-effects";
+import type { EightDSpeed, SpatialMode } from "@/lib/audio-effects";
 import {
   offlineMetaToTrack,
   useOfflineStore
@@ -66,6 +66,8 @@ export default function SettingsPage() {
   const hasTrack = usePlayerStore((s) => Boolean(s.currentTrack));
   const spatial = useEQStore((s) => s.spatial);
   const setSpatial = useEQStore((s) => s.setSpatial);
+  const eightDSpeed = useEQStore((s) => s.eightDSpeed);
+  const setEightDSpeed = useEQStore((s) => s.setEightDSpeed);
   const effectsNote = !hasTrack
     ? "Play a song to hear it."
     : effectsPath === "unavailable"
@@ -497,7 +499,7 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      {/* Spatial sound: widening + crossfeed (+ room) for headphones */}
+      {/* Spatial sound: widening + crossfeed (+ room), or 8D, for headphones */}
       <section className="space-y-4 rounded-2xl bg-encore-elevated p-5 shadow-[var(--shadow-elevated)]">
         <div className="flex items-center gap-2.5">
           <Headphones className="h-5 w-5 text-encore-accent" strokeWidth={1.6} />
@@ -506,12 +508,13 @@ export default function SettingsPage() {
             <p className="text-xs text-encore-subdued">Best with headphones · {effectsNote}</p>
           </div>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {(
             [
               { value: "off", title: "Off", sub: "The song exactly as mixed" },
               { value: "natural", title: "Natural", sub: "Wider stage, like listening to speakers" },
-              { value: "immersive", title: "Immersive", sub: "Wider still, with a sense of room around you" }
+              { value: "immersive", title: "Immersive", sub: "Wider still, with a sense of room around you" },
+              { value: "8d", title: "8D", sub: "The song slowly circles around your head" }
             ] as { value: SpatialMode; title: string; sub: string }[]
           ).map((opt) => (
             <button
@@ -520,7 +523,10 @@ export default function SettingsPage() {
               aria-pressed={spatial === opt.value}
               onClick={() => {
                 setSpatial(opt.value);
-                showToast(opt.value === "off" ? "Spatial sound off" : `${opt.title} spatial sound on`, "success");
+                showToast(
+                  opt.value === "off" ? "Spatial sound off" : opt.value === "8d" ? "8D sound on" : `${opt.title} spatial sound on`,
+                  "success"
+                );
               }}
               className={cn(
                 "flex min-h-[64px] flex-col justify-center rounded-2xl p-3.5 text-left transition-all duration-150",
@@ -534,6 +540,33 @@ export default function SettingsPage() {
             </button>
           ))}
         </div>
+        {spatial === "8d" && (
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="mr-1 text-xs font-semibold text-encore-text">Rotation speed</p>
+            {(
+              [
+                { value: "slow", title: "Slow" },
+                { value: "medium", title: "Medium" },
+                { value: "fast", title: "Fast" }
+              ] as { value: EightDSpeed; title: string }[]
+            ).map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={eightDSpeed === opt.value}
+                onClick={() => setEightDSpeed(opt.value)}
+                className={cn(
+                  "rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all duration-150",
+                  eightDSpeed === opt.value
+                    ? "bg-encore-tinted text-encore-text ring-2 ring-[#e2363e]/50"
+                    : "bg-encore-base text-encore-subdued hover:bg-encore-elevated-highlight"
+                )}
+              >
+                {opt.title}
+              </button>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Profile */}

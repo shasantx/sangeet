@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { SpatialMode } from "@/lib/audio-effects";
+import type { EightDSpeed, SpatialMode } from "@/lib/audio-effects";
 
 export const EQ_FREQUENCIES = [60, 230, 910, 3600, 14000] as const;
 export const EQ_LABELS = ["60Hz", "230Hz", "910Hz", "3.6kHz", "14kHz"] as const;
@@ -23,9 +23,12 @@ interface EQState {
   setEnabled: (enabled: boolean) => void;
   applyPreset: (name: string) => void;
   setBandGain: (index: number, db: number) => void;
-  /** Spatial sound for headphones: off, natural (wider + crossfeed) or immersive (adds room). */
+  /** Spatial sound for headphones: off, natural (wider + crossfeed), immersive (adds room) or 8D (circles your head). */
   spatial: SpatialMode;
   setSpatial: (mode: SpatialMode) => void;
+  /** How fast 8D goes round: slow 12 s, medium 8 s, fast 4 s per circle. */
+  eightDSpeed: EightDSpeed;
+  setEightDSpeed: (speed: EightDSpeed) => void;
 }
 
 export const useEQStore = create<EQState>()(
@@ -36,6 +39,8 @@ export const useEQStore = create<EQState>()(
       gains: [0, 0, 0, 0, 0],
       spatial: "off",
       setSpatial: (spatial) => set({ spatial }),
+      eightDSpeed: "medium",
+      setEightDSpeed: (eightDSpeed) => set({ eightDSpeed }),
 
       setEnabled: (enabled) => set({ enabled }),
 

@@ -654,11 +654,34 @@ test("EQ + spatial sound reach every playback path and the real format is shown"
   // Android: the same EQ/spatial inside ExoPlayer for YouTube + streams, set live from the web UI
   assert.match(service, /setAudioProcessors\(new AudioProcessor\[\]\{new DhunAudioEffects\(\)\}\)/);
   assert.match(activity, /public void setAudioEffects\(boolean eqEnabled, String gainsCsv, String spatial\)/);
-  assert.match(engine, /setAudioEffects\?\.\(eqEnabled, eqGains\.join\(","\), spatial\)/);
+  assert.match(engine, /setAudioEffects\?\.\(eqEnabled, eqGains\.join\(","\), spatialBridgeValue\(spatial, eightDSpeed\)\)/);
   assert.match(dsp, /return AudioProcessor\.AudioFormat\.NOT_SET;/); // unknown formats pass through, never fail playback
   // The decoded format is reported back and shown, so the AAC/Original switch is visible
   assert.match(service, /onTracksChanged/);
   assert.match(engine, /type === "audio_format"/);
   assert.match(settings, /Now playing: /);
   assert.match(settings, /Spatial sound/);
+});
+
+test("8D sound circles the head on web and Android, with a speed setting", () => {
+  const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
+  const fx = read("src/lib/audio-effects.ts");
+  const dsp = read("android/app/src/main/java/xyz/shasant/sangeet/DhunAudioEffects.java");
+  const activity = read("android/app/src/main/java/xyz/shasant/sangeet/MainActivity.java");
+  const engine = read("src/components/player/playback-engine.tsx");
+  const settings = read("src/app/settings/page.tsx");
+  const store = read("src/store/eq-store.ts");
+
+  assert.match(fx, /export type SpatialMode = "off" \| "natural" \| "immersive" \| "8d"/);
+  assert.match(fx, /slow: 12, medium: 8, fast: 4/);
+  // Same 8D shape on both platforms
+  assert.match(fx, /panDepth: 0\.8, itdSeconds: 0\.0003, behindCutoffHz: 2000, behindLevel: 0\.85, outLevel: 0\.85/);
+  assert.match(dsp, /EIGHT_D_PAN_DEPTH = 0\.8;/);
+  assert.match(dsp, /EIGHT_D_ITD_SECONDS = 0\.0003;/);
+  assert.match(dsp, /EIGHT_D_BEHIND_CUTOFF_HZ = 2000;/);
+  // Speed travels to Android as "8d:<seconds>"
+  assert.match(engine, /spatialBridgeValue\(spatial, eightDSpeed\)/);
+  assert.match(activity, /DhunAudioEffects\.setSpatialMode\(DhunAudioEffects\.SPATIAL_8D, seconds\)/);
+  assert.match(store, /eightDSpeed: "medium"/);
+  assert.match(settings, /Rotation speed/);
 });

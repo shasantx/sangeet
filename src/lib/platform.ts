@@ -65,7 +65,7 @@ export interface SangeetAndroidBridge {
   scanLocalAudio?: () => string;
   /** "aac" prefers YouTube's native AAC stream; "original" picks the highest-bitrate stream. */
   setPreferredAudioFormat?: (format: string) => void;
-  /** Native EQ + spatial: gainsCsv = 5 dB values, spatial = "off" | "natural" | "immersive". */
+  /** Native EQ + spatial: gainsCsv = 5 dB values, spatial = "off" | "natural" | "immersive" | "8d:<seconds per circle>". */
   setAudioEffects?: (eqEnabled: boolean, gainsCsv: string, spatial: string) => void;
 }
 

@@ -10,7 +10,10 @@
  *  - The host's player is the source of truth. The host broadcasts `state`
  *    (track, queue, playing, position) on every change plus a heartbeat.
  *  - Guests apply host *changes*: a new track, play/pause flips, queue
- *    updates, and drift > 2 s while playing.
+ *    updates, and drift > 0.4 s while playing.
+ *  - Tight sync: every state carries the host's send time; guests measure the
+ *    clock difference with the host (ping/pong), so they know where the host
+ *    is *right now*, and they check their own position every second.
  *  - Guests' own actions are detected on their local player and forwarded to
  *    the host as `request`s. Adding songs is always allowed; play/pause/skip/
  *    seek only when the host enables "guests can control".
@@ -37,6 +40,12 @@ export interface JamStateMessage {
   position: number;
   allowGuestControl: boolean;
   hostName: string;
+  /** Host's Date.now() when this was sent (lets guests add the travel time). */
+  sentAt?: number;
+  /** Host is still loading/buffering: its position isn't moving yet. */
+  buffering?: boolean;
+  /** Changes whenever the host jumps to a new spot, so guests follow at once. */
+  seekNonce?: number;
 }
 
 type RequestAction = "add" | "playNext" | "play" | "pause" | "next" | "prev" | "seek" | "playTrack";
@@ -58,9 +67,17 @@ export interface JamCallbacks {
 }
 
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-const HEARTBEAT_MS = 4000;
-const DRIFT_SECONDS = 2;
+const HEARTBEAT_MS = 2000;
+const DRIFT_SECONDS = 0.4;
+/** Fallback one-way travel time until the clock difference is measured. */
 const LATENCY_SECONDS = 0.15;
+const SYNC_CHECK_MS = 1000;
+/** After a correction, give the player time to settle before judging it again. */
+const CORRECTION_COOLDOWN_MS = 1500;
+const PING_COUNT = 5;
+const PING_REFRESH_MS = 30000;
+/** Never extrapolate a position report further than this (covers stalls without a buffering flag). */
+const MAX_EXTRAPOLATE_SECONDS = 1;
 const QUEUE_LIMIT = 25;
 const HOST_WAIT_MS = 6000;
 
@@ -125,6 +142,41 @@ function ids(list: Track[]): string {
   return list.map((t) => t.id).join(",");
 }
 
+type PlayerState = ReturnType<typeof usePlayerStore.getState>;
+
+/**
+ * Players only report their position every 0.25-0.5 s. This remembers when the
+ * last report arrived so "where am I right now" can be estimated precisely.
+ */
+class ProgressClock {
+  private at = Date.now();
+  private trackId: string | undefined;
+
+  mark(s: PlayerState) {
+    this.at = Date.now();
+    this.trackId = s.currentTrack?.id;
+  }
+
+  onChange(s: PlayerState, p: PlayerState) {
+    if (
+      s.currentTime !== p.currentTime ||
+      s.isPlaying !== p.isPlaying ||
+      s.isBuffering !== p.isBuffering ||
+      s.currentTrack?.id !== p.currentTrack?.id
+    ) {
+      this.mark(s);
+    }
+  }
+
+  now(): number {
+    const s = usePlayerStore.getState();
+    if (!s.isPlaying || s.isBuffering || s.currentTrack?.id !== this.trackId) return s.currentTime;
+    const ahead = Math.min(MAX_EXTRAPOLATE_SECONDS, Math.max(0, (Date.now() - this.at) / 1000));
+    const pos = s.currentTime + ahead;
+    return s.duration > 0 ? Math.min(pos, s.duration) : pos;
+  }
+}
+
 export class JamSession {
   readonly code: string;
   readonly role: JamRole;
@@ -138,6 +190,8 @@ export class JamSession {
   private hostWait: number | null = null;
   private broadcastTimer: number | null = null;
   private closed = false;
+  private progress = new ProgressClock();
+  private unsubProgress: (() => void) | null = null;
 
   // host
   private seq = 0;
@@ -149,6 +203,14 @@ export class JamSession {
   private savedAutoplay: boolean | null = null;
   private sawHost = false;
   private lastGestureAt = 0;
+  private hostReceivedAt = 0;
+  /** host clock minus our clock, in ms (null until measured) */
+  private clockOffset: number | null = null;
+  private bestRtt = Infinity;
+  private pingTimers: number[] = [];
+  private pingInterval: number | null = null;
+  private syncTimer: number | null = null;
+  private lastCorrectionAt = 0;
   private onGesture = () => {
     this.lastGestureAt = Date.now();
   };
@@ -180,6 +242,10 @@ export class JamSession {
     channel.on("broadcast", { event: "state" }, ({ payload }) => this.handleState(payload as JamStateMessage));
     channel.on("broadcast", { event: "request" }, ({ payload }) => this.handleRequest(payload as JamRequest));
     channel.on("broadcast", { event: "hello" }, () => this.role === "host" && this.broadcastState());
+    channel.on("broadcast", { event: "ping" }, ({ payload }) => this.handlePing(payload as { from: string; t0: number }));
+    channel.on("broadcast", { event: "pong" }, ({ payload }) =>
+      this.handlePong(payload as { to: string; t0: number; hostNow: number })
+    );
     channel.on("broadcast", { event: "end" }, () => this.role === "guest" && this.end("The host ended the Jam."));
 
     channel.subscribe(async (status) => {
@@ -187,6 +253,7 @@ export class JamSession {
       if (status === "SUBSCRIBED") {
         await channel.track({ name: this.name, role: this.role });
         this.cb.onStatus("live");
+        this.startProgressTracking();
         if (this.role === "host") this.startHost();
         else this.startGuest();
       } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
@@ -213,6 +280,17 @@ export class JamSession {
     return this.channel?.send({ type: "broadcast", event, payload }).catch(() => {});
   }
 
+  private startProgressTracking() {
+    this.progress.mark(usePlayerStore.getState());
+    this.unsubProgress = usePlayerStore.subscribe((s, p) => {
+      this.progress.onChange(s, p);
+      // A guest that just finished loading jumps straight to the host's live position.
+      if (this.role === "guest" && p.isBuffering && !s.isBuffering) {
+        window.setTimeout(() => this.checkDrift(), 300);
+      }
+    });
+  }
+
   private handlePresence() {
     if (!this.channel) return;
     const state = this.channel.presenceState<{ name: string; role: JamRole }>();
@@ -235,6 +313,12 @@ export class JamSession {
     this.closed = true;
     this.unsubPlayer?.();
     this.unsubPlayer = null;
+    this.unsubProgress?.();
+    this.unsubProgress = null;
+    this.pingTimers.forEach((t) => window.clearTimeout(t));
+    this.pingTimers = [];
+    if (this.pingInterval) window.clearInterval(this.pingInterval);
+    if (this.syncTimer) window.clearInterval(this.syncTimer);
     window.removeEventListener("pointerdown", this.onGesture, true);
     window.removeEventListener("keydown", this.onGesture, true);
     if (this.heartbeat) window.clearInterval(this.heartbeat);
@@ -265,6 +349,7 @@ export class JamSession {
         s.currentTrack?.id !== p.currentTrack?.id ||
         s.trackLoadNonce !== p.trackLoadNonce ||
         s.isPlaying !== p.isPlaying ||
+        s.isBuffering !== p.isBuffering ||
         s.seekNonce !== p.seekNonce ||
         s.queue !== p.queue
       ) {
@@ -291,11 +376,19 @@ export class JamSession {
         .filter((t): t is Track => t !== null)
         .slice(0, QUEUE_LIMIT),
       isPlaying: s.isPlaying,
-      position: s.currentTime,
+      position: this.progress.now(),
       allowGuestControl: this.allowGuestControl,
-      hostName: this.name
+      hostName: this.name,
+      sentAt: Date.now(),
+      buffering: s.isBuffering,
+      seekNonce: s.seekNonce
     };
     void this.send("state", msg);
+  }
+
+  private handlePing(msg: { from: string; t0: number }) {
+    if (this.role !== "host" || !msg?.from) return;
+    void this.send("pong", { to: msg.from, t0: msg.t0, hostNow: Date.now() });
   }
 
   private handleRequest(req: JamRequest) {
@@ -344,12 +437,65 @@ export class JamSession {
     this.savedAutoplay = player.autoplayRadio;
     player.setAutoplayRadio(false);
     void this.send("hello", { from: this.memberId });
+    // Measure the clock difference with the host a few times; keep the fastest round trip.
+    for (let i = 0; i < PING_COUNT; i++) {
+      this.pingTimers.push(window.setTimeout(() => this.ping(), 200 + i * 400));
+    }
+    this.pingInterval = window.setInterval(() => this.ping(), PING_REFRESH_MS);
+    this.syncTimer = window.setInterval(() => this.checkDrift(), SYNC_CHECK_MS);
     this.hostWait = window.setTimeout(() => {
       if (!this.sawHost && !this.lastHost) this.end("No Jam found with that code.");
     }, HOST_WAIT_MS);
     this.unsubPlayer = usePlayerStore.subscribe((s, p) => this.onGuestLocalChange(s, p));
     window.addEventListener("pointerdown", this.onGesture, true);
     window.addEventListener("keydown", this.onGesture, true);
+  }
+
+  private ping() {
+    void this.send("ping", { from: this.memberId, t0: Date.now() });
+  }
+
+  private handlePong(msg: { to: string; t0: number; hostNow: number }) {
+    if (this.role !== "guest" || msg?.to !== this.memberId) return;
+    const t1 = Date.now();
+    const rtt = t1 - msg.t0;
+    if (rtt < 0 || rtt > 5000) return;
+    // Periodic refreshes may replace a slightly better old sample, so slow clock drift is tracked too.
+    if (rtt <= this.bestRtt * 1.25 || this.clockOffset === null) {
+      this.bestRtt = Math.min(this.bestRtt, rtt);
+      this.clockOffset = msg.hostNow + rtt / 2 - t1;
+    }
+  }
+
+  /** Where the host's song is right now, from its last state + the time since it was sent. */
+  private hostPositionNow(): number {
+    const msg = this.lastHost;
+    if (!msg) return 0;
+    if (!msg.isPlaying || msg.buffering) return msg.position;
+    const sinceReceived = (Date.now() - this.hostReceivedAt) / 1000;
+    const transit =
+      typeof msg.sentAt === "number" && this.clockOffset !== null
+        ? (this.hostReceivedAt + this.clockOffset - msg.sentAt) / 1000
+        : LATENCY_SECONDS;
+    return msg.position + Math.max(0, Math.min(3, transit)) + Math.max(0, Math.min(10, sinceReceived));
+  }
+
+  /** Nudge the guest back onto the host's position if it has slipped more than 0.4 s. */
+  private checkDrift() {
+    if (this.role !== "guest" || this.closed) return;
+    const msg = this.lastHost;
+    // While the host is still loading, its position isn't moving: wait for it.
+    if (!msg?.track || !msg.isPlaying || msg.buffering) return;
+    const local = usePlayerStore.getState();
+    if (local.currentTrack?.id !== msg.track.id || !local.isPlaying || local.isBuffering) return;
+    const now = Date.now();
+    if (now - this.lastCorrectionAt < CORRECTION_COOLDOWN_MS) return;
+    const expected = this.hostPositionNow();
+    if (local.duration > 0 && expected > local.duration - 1) return;
+    // If a seek has to load, the player reports buffering and we check again once it's playing.
+    if (Math.abs(expected - this.progress.now()) <= DRIFT_SECONDS) return;
+    this.lastCorrectionAt = now;
+    this.withApplying(() => local.requestSeek(expected));
   }
 
   /**
@@ -367,11 +513,12 @@ export class JamSession {
     }
   }
 
-  private handleState(msg: JamStateMessage) {
+  private handleState(msg: JamStateMessage, receivedAt = Date.now()) {
     if (this.role !== "guest" || !msg) return;
     const prev = this.lastHost;
     if (prev && msg.seq <= prev.seq && msg.hostName === prev.hostName) return;
     this.lastHost = msg;
+    this.hostReceivedAt = receivedAt;
     this.sawHost = true;
     this.cb.onHostState(msg);
 
@@ -387,7 +534,8 @@ export class JamSession {
 
       if (player.currentTrack?.id !== msg.track.id) {
         player.playTrack(msg.track, [msg.track, ...msg.queue]);
-        if (msg.position > 1) player.requestSeek(msg.position + LATENCY_SECONDS);
+        const start = this.hostPositionNow();
+        if (start > 1) player.requestSeek(start);
         if (!msg.isPlaying) usePlayerStore.getState().setIsPlaying(false);
         return;
       }
@@ -401,22 +549,17 @@ export class JamSession {
         if (player.isPlaying !== msg.isPlaying) player.setIsPlaying(msg.isPlaying);
       }
 
-      const local = usePlayerStore.getState();
-      if (msg.isPlaying && local.isPlaying && !local.isBuffering) {
-        const expected = msg.position + LATENCY_SECONDS;
-        if (Math.abs(local.currentTime - expected) > DRIFT_SECONDS) player.requestSeek(expected);
-      }
     });
+    // The host jumped to a new spot: follow now, not after the correction cool-down.
+    if (prev && prev.seekNonce !== msg.seekNonce) this.lastCorrectionAt = 0;
+    this.checkDrift();
   }
 
   private request(action: RequestAction, extra: Partial<JamRequest> = {}) {
     void this.send("request", { from: this.memberId, name: this.name, action, ...extra });
   }
 
-  private onGuestLocalChange(
-    s: ReturnType<typeof usePlayerStore.getState>,
-    p: ReturnType<typeof usePlayerStore.getState>
-  ) {
+  private onGuestLocalChange(s: PlayerState, p: PlayerState) {
     if (this.applying > 0 || this.closed) return;
     // Only forward changes the guest made themselves (tap / key / media button within 1.5 s),
     // never ones the player made on its own (buffering, autoplay blocks, errors).
@@ -461,6 +604,7 @@ export class JamSession {
     const host = this.lastHost;
     if (!host) return;
     this.lastHost = null;
-    this.handleState(host);
+    this.lastCorrectionAt = 0;
+    this.handleState(host, this.hostReceivedAt); // same message: keep its real arrival time
   }
 }

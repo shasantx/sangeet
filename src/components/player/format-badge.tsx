@@ -15,7 +15,7 @@ export function FormatBadge({ className }: { className?: string }) {
   const parts = [format.codec, format.detail];
   if (format.origin === "converted") parts.push("converted");
   if (effects !== "unavailable") {
-    if (spatial !== "off") parts.push(spatial === "immersive" ? "Immersive" : "Spatial");
+    if (spatial !== "off") parts.push(spatial === "8d" ? "8D" : spatial === "immersive" ? "Immersive" : "Spatial");
     if (eqOn) parts.push("EQ");
   }
   return (

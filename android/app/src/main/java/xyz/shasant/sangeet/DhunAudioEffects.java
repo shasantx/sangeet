@@ -17,6 +17,8 @@ import java.nio.ByteOrder;
  *  - Spatial sound for stereo music on headphones:
  *      natural    = wider stereo image + speaker-style crossfeed
  *      immersive  = wider still + crossfeed + early "room" reflections
+ *      8D         = the song circles the listener's head (equal-power pan,
+ *                   interaural delay, duller behind) inside the same room
  *
  * Implemented in plain Java (not android.media.audiofx) so it behaves the same
  * on every phone. Settings change live; no re-buffering.
@@ -26,6 +28,14 @@ public final class DhunAudioEffects extends BaseAudioProcessor {
     public static final int SPATIAL_OFF = 0;
     public static final int SPATIAL_NATURAL = 1;
     public static final int SPATIAL_IMMERSIVE = 2;
+    public static final int SPATIAL_8D = 3;
+
+    // 8D shape, identical to EIGHT_D in src/lib/audio-effects.ts
+    private static final double EIGHT_D_PAN_DEPTH = 0.8;
+    private static final double EIGHT_D_ITD_SECONDS = 0.0003;
+    private static final double EIGHT_D_BEHIND_CUTOFF_HZ = 2000;
+    private static final double EIGHT_D_BEHIND_LEVEL = 0.85;
+    private static final double EIGHT_D_OUT_LEVEL = 0.85;
 
     private static final double[] FREQS = {60, 230, 910, 3600, 14000};
     private static final double PEAK_Q = 1.1;
@@ -34,6 +44,7 @@ public final class DhunAudioEffects extends BaseAudioProcessor {
     private static volatile boolean eqEnabled = false;
     private static volatile double[] eqGainsDb = new double[5];
     private static volatile int spatialMode = SPATIAL_OFF;
+    private static volatile double rotationSeconds = 8;
     private static volatile int settingsVersion = 0;
 
     public static void setEqualizer(boolean enabled, double[] gainsDb) {
@@ -48,7 +59,13 @@ public final class DhunAudioEffects extends BaseAudioProcessor {
     }
 
     public static void setSpatialMode(int mode) {
-        spatialMode = (mode == SPATIAL_NATURAL || mode == SPATIAL_IMMERSIVE) ? mode : SPATIAL_OFF;
+        setSpatialMode(mode, rotationSeconds);
+    }
+
+    /** @param secondsPerCircle 8D speed: how long one trip around the head takes. */
+    public static void setSpatialMode(int mode, double secondsPerCircle) {
+        spatialMode = (mode == SPATIAL_NATURAL || mode == SPATIAL_IMMERSIVE || mode == SPATIAL_8D) ? mode : SPATIAL_OFF;
+        if (!Double.isNaN(secondsPerCircle)) rotationSeconds = Math.max(2, Math.min(30, secondsPerCircle));
         settingsVersion++;
     }
 
@@ -74,6 +91,14 @@ public final class DhunAudioEffects extends BaseAudioProcessor {
     private int[] reflDelay = new int[0];
     private double[] reflGain = new double[0];
     private double reflLpL, reflLpR, reflAlpha;
+
+    // 8D: position on the circle, behind-the-head filter, per-ear delay lines
+    private double theta = 0, rotStep = 0;
+    private double lp8L, lp8R, lp8Alpha, itdSamples;
+    private static final int D8 = 256;                 // > 0.6 ms even at 192 kHz
+    private final double[] d8L = new double[D8];
+    private final double[] d8R = new double[D8];
+    private int d8Pos = 0;
 
     @Override
     protected AudioProcessor.AudioFormat onConfigure(AudioProcessor.AudioFormat in)
@@ -118,9 +143,10 @@ public final class DhunAudioEffects extends BaseAudioProcessor {
             crossfeed = 0.18;
             reflDelay = new int[0];
             reflGain = new double[0];
-        } else if (spatial == SPATIAL_IMMERSIVE) {
-            width = 1.55;
-            crossfeed = 0.22;
+        } else if (spatial == SPATIAL_IMMERSIVE || spatial == SPATIAL_8D) {
+            // 8D keeps this room but replaces the widening with a moving source.
+            width = spatial == SPATIAL_8D ? 1.0 : 1.55;
+            crossfeed = spatial == SPATIAL_8D ? 0 : 0.22;
             double[] ms = {7.1, 11.3, 17.9, 23.7, 31.3};
             double[] gs = {0.20, 0.16, 0.12, 0.09, 0.06};
             reflDelay = new int[ms.length];
@@ -142,7 +168,11 @@ public final class DhunAudioEffects extends BaseAudioProcessor {
         reflAlpha = onePoleAlpha(4500);
         double reflSum = 0;
         for (double r : reflGain) reflSum += r;
-        outGain = spatial == SPATIAL_OFF ? 1 : 1.0 / (1 + crossfeed + reflSum * 0.5);
+        outGain = spatial == SPATIAL_OFF ? 1
+                : (spatial == SPATIAL_8D ? EIGHT_D_OUT_LEVEL : 1.0) / (1 + crossfeed + reflSum * 0.5);
+        rotStep = 2 * Math.PI / (rotationSeconds * sampleRate);
+        lp8Alpha = onePoleAlpha(EIGHT_D_BEHIND_CUTOFF_HZ);
+        itdSamples = EIGHT_D_ITD_SECONDS * sampleRate;
     }
 
     private double onePoleAlpha(double cutoffHz) {
@@ -239,14 +269,39 @@ public final class DhunAudioEffects extends BaseAudioProcessor {
                 if (spatial != SPATIAL_OFF) {
                     ringL[ringPos] = l;
                     ringR[ringPos] = r;
-                    double wl = widenA * l + widenB * r;
-                    double wr = widenB * l + widenA * r;
+                    double wl, wr;
+                    if (spatial == SPATIAL_8D) {
+                        // narrow the mix so it moves as one source
+                        double xl = 0.625 * l + 0.375 * r;
+                        double xr = 0.375 * l + 0.625 * r;
+                        double p = Math.sin(theta);           // -1 left ... +1 right
+                        double c = Math.cos(theta);           // +1 front ... -1 behind
+                        theta += rotStep;
+                        if (theta >= 2 * Math.PI) theta -= 2 * Math.PI;
+                        // behind the head: crossfade toward a duller, slightly quieter copy
+                        lp8L += lp8Alpha * (xl - lp8L);
+                        lp8R += lp8Alpha * (xr - lp8R);
+                        double dull = EIGHT_D_BEHIND_LEVEL / 2 * (1 - c);
+                        double dry = 0.5 + 0.5 * c;
+                        d8L[d8Pos] = dry * xl + dull * lp8L;
+                        d8R[d8Pos] = dry * xr + dull * lp8R;
+                        // far ear hears it a fraction of a millisecond later
+                        double yl = readDelayed(d8L, itdSamples * (1 + p));
+                        double yr = readDelayed(d8R, itdSamples * (1 - p));
+                        d8Pos = (d8Pos + 1) & (D8 - 1);
+                        double angle = (EIGHT_D_PAN_DEPTH * p + 1) * Math.PI / 4; // equal-power pan
+                        wl = SQRT2 * Math.cos(angle) * yl;
+                        wr = SQRT2 * Math.sin(angle) * yr;
+                    } else {
+                        wl = widenA * l + widenB * r;
+                        wr = widenB * l + widenA * r;
 
-                    int cf = (ringPos - crossfeedDelay + RING) % RING;
-                    cfLpL += cfAlpha * (ringR[cf] - cfLpL);   // right ear hears a little of the left speaker...
-                    cfLpR += cfAlpha * (ringL[cf] - cfLpR);   // ...and vice versa, slightly later and duller
-                    wl += crossfeed * cfLpL;
-                    wr += crossfeed * cfLpR;
+                        int cf = (ringPos - crossfeedDelay + RING) % RING;
+                        cfLpL += cfAlpha * (ringR[cf] - cfLpL);   // right ear hears a little of the left speaker...
+                        cfLpR += cfAlpha * (ringL[cf] - cfLpR);   // ...and vice versa, slightly later and duller
+                        wl += crossfeed * cfLpL;
+                        wr += crossfeed * cfLpR;
+                    }
 
                     if (reflDelay.length > 0) {
                         double rl = 0, rr = 0;
@@ -281,6 +336,18 @@ public final class DhunAudioEffects extends BaseAudioProcessor {
         out.flip();
     }
 
+    private static final double SQRT2 = Math.sqrt(2);
+
+    /** Linear-interpolated read, delay samples behind the newest write. */
+    private double readDelayed(double[] buf, double delay) {
+        double pos = d8Pos - delay;
+        int i0 = (int) Math.floor(pos);
+        double frac = pos - i0;
+        double a = buf[i0 & (D8 - 1)];
+        double b = buf[(i0 + 1) & (D8 - 1)];
+        return a + (b - a) * frac;
+    }
+
     private static short toShort(double v) {
         double s = Math.round(v * 32767.0);
         if (s > 32767) s = 32767;
@@ -296,6 +363,10 @@ public final class DhunAudioEffects extends BaseAudioProcessor {
         java.util.Arrays.fill(ringR, 0);
         ringPos = 0;
         cfLpL = cfLpR = reflLpL = reflLpR = 0;
+        java.util.Arrays.fill(d8L, 0);
+        java.util.Arrays.fill(d8R, 0);
+        d8Pos = 0;
+        lp8L = lp8R = 0;
     }
 
     @Override

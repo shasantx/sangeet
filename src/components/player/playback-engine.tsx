@@ -7,7 +7,7 @@ import { useToastStore } from "@/store/toast-store";
 import { useLyricsStore } from "@/store/lyrics-store";
 import { useUIStore } from "@/store/ui-store";
 import { useEQStore } from "@/store/eq-store";
-import { createEffectsChain, type EffectsChain } from "@/lib/audio-effects";
+import { createEffectsChain, spatialBridgeValue, type EffectsChain } from "@/lib/audio-effects";
 import { formatFromNative, usePlaybackInfoStore } from "@/store/playback-info-store";
 import { useOfflineStore } from "@/store/offline-store";
 import { getAndroidBridge } from "@/lib/platform";
@@ -75,6 +75,7 @@ export function PlaybackEngine() {
   const eqEnabled = useEQStore((s) => s.enabled);
   const eqGains = useEQStore((s) => s.gains);
   const spatial = useEQStore((s) => s.spatial);
+  const eightDSpeed = useEQStore((s) => s.eightDSpeed);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const effectsRef = useRef<EffectsChain | null>(null);
 
@@ -89,11 +90,11 @@ export function PlaybackEngine() {
 
   // Apply EQ + spatial live: Web Audio chain for <audio> playback, native processor on Android.
   useEffect(() => {
-    effectsRef.current?.update(eqEnabled, eqGains, spatial);
+    effectsRef.current?.update(eqEnabled, eqGains, spatial, eightDSpeed);
     try {
-      getAndroidBridge()?.setAudioEffects?.(eqEnabled, eqGains.join(","), spatial);
+      getAndroidBridge()?.setAudioEffects?.(eqEnabled, eqGains.join(","), spatialBridgeValue(spatial, eightDSpeed));
     } catch {}
-  }, [eqEnabled, eqGains, spatial]);
+  }, [eqEnabled, eqGains, spatial, eightDSpeed]);
 
   // Browsers start AudioContexts suspended until a user gesture; resume whenever playback starts.
   useEffect(() => {
@@ -806,7 +807,7 @@ export function PlaybackEngine() {
               const source = ctx.createMediaElementSource(audio);
               const chain = createEffectsChain(ctx, source);
               const eq = useEQStore.getState();
-              chain.update(eq.enabled, eq.gains, eq.spatial);
+              chain.update(eq.enabled, eq.gains, eq.spatial, eq.eightDSpeed);
               audioCtxRef.current = ctx;
               effectsRef.current = chain;
             }
