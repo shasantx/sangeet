@@ -66,6 +66,19 @@ function OfflinePageContent() {
   const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [apkMeta, setApkMeta] = useState<ReleaseMeta | null>(null);
   const [winMeta, setWinMeta] = useState<ReleaseMeta | null>(null);
+  const [isOnline, setIsOnline] = useState(true);
+
+  useEffect(() => {
+    setIsOnline(typeof navigator === "undefined" ? true : navigator.onLine);
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
 
   useEffect(() => {
     void refresh();
@@ -126,75 +139,7 @@ function OfflinePageContent() {
     e.target.value = "";
   };
 
-  // Web experience: streaming & playlists only — promote native Android/Windows apps for downloads & local scan
-  if (isWeb) {
-    return (
-      <div className="studio-enter mx-auto max-w-3xl overflow-x-hidden space-y-6 p-4 pb-12 sm:p-6">
-        <div className="rounded-3xl border border-encore-hairline bg-encore-elevated p-6 sm:p-8">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-encore-tinted px-3 py-1 text-xs font-semibold text-encore-accent">
-            <HardDrive className="h-3.5 w-3.5" />
-            Native Offline Features
-          </span>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight text-encore-text sm:text-3xl">
-            1-Click Offline Downloads &amp; Device Scan
-          </h1>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-encore-subdued">
-            The Sangeet Web Player is built for instant streaming, playlists,
-            queue, and synced lyrics. Download the native Android or Windows app
-            for instant 1-click music downloads and automatic local device music
-            scanning (with ringtones &amp; recordings filtered out).
-          </p>
-
-          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <a
-              href="/api/download/android"
-              download="sangeet-android.apk"
-              className="btn-cobalt flex min-h-[56px] items-center justify-between gap-3 rounded-2xl px-5 py-3.5 text-sm font-semibold transition active:scale-[0.98]"
-            >
-              <span className="flex items-center gap-3">
-                <Smartphone className="h-5 w-5" strokeWidth={1.8} />
-                <span>
-                  <span className="block">Download Android APK</span>
-                  <span className="block text-[11px] font-normal opacity-80">
-                    {apkMeta?.available && apkMeta.sizeBytes
-                      ? `Native Media3 • ${formatBytes(apkMeta.sizeBytes)}`
-                      : "Fast 4-stream parallel downloads"}
-                  </span>
-                </span>
-              </span>
-              <Download className="h-4 w-4 shrink-0" />
-            </a>
-
-            <a
-              href="/api/download/windows"
-              download="Sangeet.exe"
-              className="flex min-h-[56px] items-center justify-between gap-3 rounded-2xl bg-encore-elevated/90 px-5 py-3.5 text-sm font-semibold text-encore-text shadow-[var(--shadow-elevated)] transition hover:bg-encore-elevated-highlight active:scale-[0.98]"
-            >
-              <span className="flex items-center gap-3">
-                <Laptop
-                  className="h-5 w-5 text-encore-accent"
-                  strokeWidth={1.8}
-                />
-                <span>
-                  <span className="block">Download Windows App</span>
-                  <span className="block text-[11px] font-normal text-encore-subdued">
-                    {winMeta?.available && winMeta.sizeBytes
-                      ? `Rust Tauri v2 • ${formatBytes(winMeta.sizeBytes)}`
-                      : "Fast desktop downloads & local scan"}
-                  </span>
-                </span>
-              </span>
-              <Download className="h-4 w-4 shrink-0 text-encore-accent" />
-            </a>
-          </div>
-        </div>
-
-        <SiteFooter compact />
-      </div>
-    );
-  }
-
-  // Native Android & Windows experience: 1-click downloads + smart local device scan (ZERO web APK popups)
+  // Offline & Local Audio Library works on ALL platforms (including Web/PWA offline)
   const activeDownloadList = Object.values(downloads);
   const idbTracks = items.map(offlineMetaToTrack);
   const nativeTracks = nativeItems.map((e) => e.track);
@@ -206,6 +151,61 @@ function OfflinePageContent() {
 
   return (
     <div className="studio-enter mx-auto max-w-4xl overflow-x-hidden space-y-6 p-4 pb-12 sm:p-6">
+      {!isOnline && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+          <span>
+            You&apos;re offline — online streaming needs internet, but your downloaded &amp; local music plays anytime.
+          </span>
+        </div>
+      )}
+
+      {isWeb && isOnline && (
+        <div className="rounded-3xl border border-encore-hairline bg-encore-elevated p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-encore-tinted px-3 py-1 text-[11px] font-semibold text-encore-accent">
+                <HardDrive className="h-3.5 w-3.5" />
+                Native Offline Apps
+              </span>
+              <h2 className="mt-2 text-lg font-bold tracking-tight text-encore-text">
+                1-Click Downloads &amp; Auto Device Scan
+              </h2>
+              <p className="mt-1 max-w-xl text-xs leading-relaxed text-encore-subdued">
+                You can import &amp; play local files offline right here, or install the native Android/Windows app for 1-click track downloads.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <a
+                href="/api/download/android"
+                download="sangeet-android.apk"
+                className="btn-cobalt inline-flex h-10 items-center gap-2 rounded-full px-4 text-xs font-semibold transition active:scale-[0.98]"
+              >
+                <Smartphone className="h-4 w-4" strokeWidth={1.8} />
+                <span>
+                  Android APK
+                  {apkMeta?.available && apkMeta.sizeBytes
+                    ? ` (${formatBytes(apkMeta.sizeBytes)})`
+                    : ""}
+                </span>
+              </a>
+              <a
+                href="/api/download/windows"
+                download="Sangeet.exe"
+                className="inline-flex h-10 items-center gap-2 rounded-full border border-encore-hairline bg-encore-base px-4 text-xs font-semibold text-encore-text transition hover:bg-encore-highlight active:scale-[0.98]"
+              >
+                <Laptop className="h-4 w-4 text-encore-accent" strokeWidth={1.8} />
+                <span>
+                  Windows App
+                  {winMeta?.available && winMeta.sizeBytes
+                    ? ` (${formatBytes(winMeta.sizeBytes)})`
+                    : ""}
+                </span>
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -217,7 +217,7 @@ function OfflinePageContent() {
               ? "1-click offline music & smart Android device audio scanner"
               : isWindows
                 ? "1-click offline music & Windows local Music scanner"
-                : "Offline & local audio"}
+                : "Offline saved & local audio tracks"}
           </p>
         </div>
 

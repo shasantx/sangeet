@@ -47,6 +47,7 @@ const DESKTOP_BRIDGE_INIT_SCRIPT: &str = r#"
     }),
     openDownloadsFolder: () => invoke('open_downloads_folder'),
     reconnectOnline: () => invoke('reconnect_online'),
+    startGoogleLogin: () => invoke('start_google_login'),
     minimizeWindow: () => invokeWithFallback('window_minimize', {}, 'plugin:window|minimize', {}),
     toggleMaximizeWindow: () => invokeWithFallback('window_toggle_maximize', {}, 'plugin:window|toggle_maximize', {}),
     closeWindow: () => invokeWithFallback('window_close', {}, 'plugin:window|hide', {}),
@@ -473,6 +474,101 @@ fn reconnect_online(window: tauri::WebviewWindow) {
     }
 }
 
+#[tauri::command]
+fn start_google_login(window: tauri::WebviewWindow) -> Result<(), String> {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::time::{Duration, Instant};
+
+    let listener = TcpListener::bind("127.0.0.1:0")
+        .map_err(|e| format!("Failed to start local login callback listener: {e}"))?;
+    let port = listener
+        .local_addr()
+        .map_err(|e| format!("Failed to read listener port: {e}"))?
+        .port();
+    let _ = listener.set_nonblocking(true);
+
+    let app_url_str = resolve_app_url();
+    let parsed_base = app_url_str
+        .parse::<tauri::Url>()
+        .unwrap_or_else(|_| PROD_APP_URL.parse().expect("valid fallback URL"));
+    let base_origin = format!(
+        "{}://{}{}",
+        parsed_base.scheme(),
+        parsed_base.host_str().unwrap_or("sangeet.shasant.xyz"),
+        parsed_base
+            .port()
+            .map(|p| format!(":{p}"))
+            .unwrap_or_default()
+    );
+
+    let auth_url = format!(
+        "{}/api/auth/google?app=desktop&desktopPort={}",
+        base_origin, port
+    );
+    open_in_default_browser(&auth_url);
+
+    let win = window.clone();
+    std::thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(180);
+        while Instant::now() < deadline {
+            match listener.accept() {
+                Ok((mut stream, _)) => {
+                    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+                    let mut buf = [0u8; 8192];
+                    let n = stream.read(&mut buf).unwrap_or(0);
+                    let req = String::from_utf8_lossy(&buf[..n]);
+                    let first_line = req.lines().next().unwrap_or("");
+                    let path_and_query = first_line.split_whitespace().nth(1).unwrap_or("");
+
+                    let mut session_val = String::new();
+                    let mut return_to_val = String::from("%2Fhome");
+                    if let Some((_, query)) = path_and_query.split_once('?') {
+                        for pair in query.split('&') {
+                            if let Some((k, v)) = pair.split_once('=') {
+                                if k == "session" {
+                                    session_val = v.to_string();
+                                } else if k == "returnTo" {
+                                    return_to_val = v.to_string();
+                                }
+                            }
+                        }
+                    }
+
+                    let html = "<!doctype html><html><head><meta charset='utf-8'><title>Signed in to Sangeet</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f0f0f;color:#fff;font-family:system-ui,-apple-system,sans-serif}div{text-align:center;padding:28px 36px;border-radius:18px;background:#181818;border:1px solid rgba(255,255,255,.1)}h1{margin:0 0 8px;font-size:18px}p{margin:0;font-size:13px;color:#aaa}</style></head><body><div><h1>Signed in to Sangeet</h1><p>Returning to the app. You can close this browser tab.</p></div><script>setTimeout(function(){window.close()},1200);</script></body></html>";
+                    let response = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                        html.len(),
+                        html
+                    );
+                    let _ = stream.write_all(response.as_bytes());
+                    let _ = stream.flush();
+
+                    if !session_val.is_empty() {
+                        let complete_url = format!(
+                            "{}/api/auth/desktop-complete?session={}&returnTo={}",
+                            base_origin, session_val, return_to_val
+                        );
+                        if let Ok(url) = complete_url.parse::<tauri::Url>() {
+                            let _ = win.navigate(url);
+                            let _ = win.show();
+                            let _ = win.unminimize();
+                            let _ = win.set_focus();
+                        }
+                    }
+                    break;
+                }
+                Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    std::thread::sleep(Duration::from_millis(120));
+                }
+                Err(_) => break,
+            }
+        }
+    });
+
+    Ok(())
+}
+
 fn is_app_url_reachable(url: &tauri::Url) -> bool {
     use std::net::{TcpStream, ToSocketAddrs};
     use std::time::Duration;
@@ -511,7 +607,10 @@ fn is_allowed_webview_host(host: &str) -> bool {
         || h.ends_with(".sangeet.shasant.xyz")
         || h == "localhost"
         || h == "127.0.0.1"
-        || h == "accounts.google.com"
+        || h == "google.com"
+        || h.ends_with(".google.com")
+        || h.ends_with(".gstatic.com")
+        || h.ends_with(".googleusercontent.com")
         || h == "youtube.com"
         || h.ends_with(".youtube.com")
         || h == "youtu.be"
@@ -587,7 +686,8 @@ fn main() {
             window_close,
             window_start_dragging,
             open_downloads_folder,
-            reconnect_online
+            reconnect_online,
+            start_google_login
         ])
         .setup(move |app| {
             let initial_url = if is_app_url_reachable(&app_url) {

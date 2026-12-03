@@ -56,6 +56,14 @@ const securityHeaders = [
     value: "same-origin-allow-popups"
   },
   {
+    key: "X-Permitted-Cross-Domain-Policies",
+    value: "none"
+  },
+  {
+    key: "X-DNS-Prefetch-Control",
+    value: "off"
+  },
+  {
     key: "Content-Security-Policy",
     value: cspDirectives.join("; ")
   }
@@ -68,6 +76,24 @@ const nextConfig = {
       {
         source: "/(.*)",
         headers: securityHeaders
+      },
+      {
+        source: "/api/(.*)",
+        headers: [
+          {
+            key: "Cross-Origin-Resource-Policy",
+            value: "same-origin"
+          }
+        ]
+      },
+      {
+        source: "/api/auth/(.*)",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "no-store, private, max-age=0"
+          }
+        ]
       }
     ];
   },

@@ -38,7 +38,12 @@ import { getActiveLyricIndex } from "@/lib/lyrics-parser";
 import { TrackArtwork } from "@/components/music/track-artwork";
 import { SangeetLogo } from "@/components/ui/sangeet-logo";
 import { FormatBadge } from "@/components/player/format-badge";
-import { cn, formatTime, pickHeroColor } from "@/lib/utils";
+import { cn, formatTime } from "@/lib/utils";
+import {
+  buildYouTubeMusicGradient,
+  buildYouTubeSheetGradient,
+  useArtworkColor
+} from "@/lib/use-artwork-color";
 
 const SLEEP_OPTIONS = [
   { label: "Off", minutes: null as number | null },
@@ -48,8 +53,7 @@ const SLEEP_OPTIONS = [
   { label: "60 min", minutes: 60 }
 ];
 
-type MobileTab = "player" | "lyrics" | "queue";
-type RightTab = "lyrics" | "queue";
+type PanelTab = "lyrics" | "queue";
 type GestureAxis = "none" | "vertical" | "horizontal";
 type SwipePhase = "idle" | "exiting" | "entering";
 
@@ -91,12 +95,13 @@ function FullscreenPlayerInner({ onClosed }: { onClosed: () => void }) {
   const { isWeb } = usePlatform();
   const [open, setOpen] = useState(true);
   const [entered, setEntered] = useState(false);
-  const [mobileTab, setMobileTab] = useState<MobileTab>("player");
-  const [rightTab, setRightTab] = useState<RightTab>("lyrics");
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [activePanel, setActivePanel] = useState<PanelTab>("queue");
   const [scrubTime, setScrubTime] = useState<number | null>(null);
   const [sleepMenuOpen, setSleepMenuOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [dragY, setDragY] = useState(0);
+  const [drawerDragY, setDrawerDragY] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [swipeX, setSwipeX] = useState(0);
@@ -157,6 +162,8 @@ function FullscreenPlayerInner({ onClosed }: { onClosed: () => void }) {
   const muted = usePlayerStore((s) => s.muted);
   const shuffle = usePlayerStore((s) => s.shuffle);
   const repeat = usePlayerStore((s) => s.repeat);
+  const autoplayRadio = usePlayerStore((s) => s.autoplayRadio);
+  const setAutoplayRadio = usePlayerStore((s) => s.setAutoplayRadio);
   const sleepTimerEndsAt = usePlayerStore((s) => s.sleepTimerEndsAt);
   const sleepAtTrackEnd = usePlayerStore((s) => s.sleepAtTrackEnd);
 
@@ -187,6 +194,10 @@ function FullscreenPlayerInner({ onClosed }: { onClosed: () => void }) {
 
   const openDownloadAppModal = useUIStore((s) => s.openDownloadAppModal);
   const showToast = useToastStore((s) => s.showToast);
+
+  const artworkColor = useArtworkColor(currentTrack?.id, currentTrack?.thumbnail);
+  const playerGradient = buildYouTubeMusicGradient(artworkColor);
+  const drawerGradient = buildYouTubeSheetGradient(artworkColor);
 
   const closeSleep = useCallback(() => setSleepMenuOpen(false), []);
   useClickOutside(sleepWrapRef, sleepMenuOpen, closeSleep);
@@ -285,13 +296,13 @@ function FullscreenPlayerInner({ onClosed }: { onClosed: () => void }) {
   const activeIdx = getActiveLyricIndex(lyrics?.synced ?? [], currentTime);
 
   useEffect(() => {
-    if (open && (rightTab === "lyrics" || mobileTab === "lyrics")) {
+    if (open && activePanel === "lyrics") {
       activeLyricRef.current?.scrollIntoView({
         behavior: "smooth",
         block: "center"
       });
     }
-  }, [activeIdx, open, rightTab, mobileTab]);
+  }, [activeIdx, open, activePanel]);
 
   const commitTrackSwipe = useCallback(
     (direction: "next" | "prev") => {
@@ -350,7 +361,7 @@ function FullscreenPlayerInner({ onClosed }: { onClosed: () => void }) {
         target instanceof HTMLElement &&
         Boolean(target.closest("[data-artwork-stage], [data-player-column]"));
       const canSwipeHorizontal =
-        !fromHeader && !inRightPanel && (mobileTab === "player" || inPlayerArea);
+        !fromHeader && !inRightPanel && (!drawerOpen || inPlayerArea);
 
       gestureAxisRef.current = "none";
       dragRef.current = {
@@ -365,7 +376,7 @@ function FullscreenPlayerInner({ onClosed }: { onClosed: () => void }) {
         innerScrollEl
       };
     },
-    [isClosing, swipePhase, mobileTab]
+    [isClosing, swipePhase, drawerOpen]
   );
 
   const moveGesture = useCallback((clientX: number, clientY: number) => {
@@ -412,14 +423,20 @@ function FullscreenPlayerInner({ onClosed }: { onClosed: () => void }) {
 
     if (gestureAxisRef.current === "vertical") {
       state.lastY = dy;
-      if (dy > 0) {
-        // When inside Queue/Lyrics tab, damp dragY so pulling down returns to Player instead of sliding whole sheet off-screen
-        setDragY(mobileTab !== "player" ? Math.min(64, dy * 0.22) : dy);
+      if (!drawerOpen) {
+        if (dy > 0) {
+          setDragY(dy);
+          setDrawerDragY(0);
+        } else {
+          setDragY(0);
+          setDrawerDragY(Math.max(-220, dy));
+        }
       } else {
         setDragY(0);
+        setDrawerDragY(Math.max(0, Math.min(360, dy)));
       }
     }
-  }, [mobileTab]);
+  }, [drawerOpen]);
 
   const endGesture = useCallback(() => {
     const state = dragRef.current;
@@ -448,28 +465,26 @@ function FullscreenPlayerInner({ onClosed }: { onClosed: () => void }) {
 
     if (axis === "vertical") {
       const vy = finalY / elapsed;
-      if (finalY > 75 || vy > 0.45) {
-        if (mobileTab !== "player") {
-          setIsDragging(false);
+      setIsDragging(false);
+      setDrawerDragY(0);
+      if (drawerOpen) {
+        if (finalY > 75 || vy > 0.45) {
           setDragY(0);
-          setMobileTab("player");
-        } else if (finalY > 105 || vy > 0.55) {
-          dismissAnimated();
+          setDrawerOpen(false);
         } else {
-          setIsDragging(false);
           setDragY(0);
         }
-      } else if (finalY < -55 || vy < -0.4) {
-        setIsDragging(false);
+      } else if (finalY > 105 || vy > 0.55) {
+        dismissAnimated();
+      } else if (finalY < -50 || vy < -0.38) {
         setDragY(0);
-        setRightTab("queue");
-        if (mobileTab === "player") setMobileTab("queue");
+        setDrawerOpen(true);
+        setActivePanel("queue");
       } else {
-        setIsDragging(false);
         setDragY(0);
       }
     }
-  }, [commitTrackSwipe, dismissAnimated, mobileTab]);
+  }, [commitTrackSwipe, dismissAnimated, drawerOpen]);
 
   // Safety guard: never leave mouse drag stuck if pointer is released outside window or window blurs
   useEffect(() => {
@@ -504,7 +519,6 @@ function FullscreenPlayerInner({ onClosed }: { onClosed: () => void }) {
   const progressPct =
     safeDuration > 0 ? Math.min(100, (displayedTime / safeDuration) * 100) : 0;
   const effectiveVolume = muted ? 0 : volume;
-  const bg = pickHeroColor(currentTrack.id);
 
   const sleepRemainingSec = sleepTimerEndsAt
     ? Math.max(0, Math.ceil((sleepTimerEndsAt - nowMs) / 1000))
@@ -517,8 +531,7 @@ function FullscreenPlayerInner({ onClosed }: { onClosed: () => void }) {
   const hasSleepTimer = Boolean(sleepTimerEndsAt || sleepAtTrackEnd);
 
   const progress = Math.min(1, dragY / 320);
-  const blurPx = isClosing || !entered ? 0 : Math.round((1 - progress) * 28);
-  const veilAlpha = isClosing || !entered ? 0 : 0.74 * (1 - progress);
+  const veilAlpha = isClosing || !entered ? 0 : 0.72 * (1 - progress);
 
   const sheetTransform = isClosing
     ? "translate3d(0, 100%, 0) scale(0.92)"
@@ -586,18 +599,14 @@ function FullscreenPlayerInner({ onClosed }: { onClosed: () => void }) {
 
   return (
     <>
-      {/* Dynamic blurred backdrop veil */}
+      {/* Lightweight GPU-composited backdrop veil */}
       <div
         aria-hidden="true"
         onClick={dismissAnimated}
         className="fixed inset-0 z-[94]"
         style={{
-          backdropFilter: `blur(${blurPx}px)`,
-          WebkitBackdropFilter: `blur(${blurPx}px)`,
-          backgroundColor: `rgba(8, 4, 4, ${veilAlpha.toFixed(2)})`,
-          transition: isDragging
-            ? "none"
-            : "backdrop-filter 260ms ease, -webkit-backdrop-filter 260ms ease, background-color 260ms ease"
+          backgroundColor: `rgba(0, 0, 0, ${veilAlpha.toFixed(2)})`,
+          transition: isDragging ? "none" : "background-color 240ms ease"
         }}
       />
 
@@ -651,10 +660,11 @@ function FullscreenPlayerInner({ onClosed }: { onClosed: () => void }) {
           backgroundColor: "#0f0f0f"
         }}
       >
-        {/* Clean flat YouTube Black player backdrop */}
+        {/* Lightweight 120fps YouTube Music radial + linear ambient color gradient */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[#0f0f0f]"
+          className="pointer-events-none absolute inset-0 transition-[background] duration-500 ease-out"
+          style={{ background: playerGradient }}
         />
 
         {/* Top Bar & Mobile Drag Handle */}
@@ -673,7 +683,59 @@ function FullscreenPlayerInner({ onClosed }: { onClosed: () => void }) {
         >
           <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-white/25 lg:hidden" />
 
-          <div className="flex items-center justify-between gap-3">
+          {/* Mobile Compact Mini-Player Header when Up Next / Lyrics drawer is open */}
+          {drawerOpen && (
+            <div className="flex items-center justify-between gap-3 lg:hidden">
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(false)}
+                aria-label="Back to player"
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-1 text-left transition-opacity active:opacity-80"
+              >
+                <TrackArtwork
+                  src={currentTrack.thumbnail}
+                  trackId={currentTrack.id}
+                  alt={currentTrack.title}
+                  className="h-10 w-10 shrink-0 rounded-lg shadow-md"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-white">
+                    {currentTrack.title}
+                  </p>
+                  <p className="truncate text-xs text-white/65">
+                    {currentTrack.artist}
+                  </p>
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={togglePlay}
+                aria-label={isPlaying ? "Pause" : "Play"}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/12 text-white transition-colors hover:bg-white/20 active:scale-90"
+              >
+                {isPlaying ? (
+                  <Pause className="h-4 w-4 fill-current" />
+                ) : (
+                  <Play className="h-4 w-4 translate-x-0.5 fill-current" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(false)}
+                aria-label="Collapse drawer"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-white active:scale-90"
+              >
+                <ChevronDown className="h-5 w-5" />
+              </button>
+            </div>
+          )}
+
+          <div
+            className={cn(
+              "items-center justify-between gap-3",
+              drawerOpen ? "hidden lg:flex" : "flex"
+            )}
+          >
             <div className="flex items-center gap-2.5">
               <SangeetLogo className="h-8 w-8" />
               <span className="hidden text-sm font-bold tracking-tight text-white/90 sm:inline">
@@ -682,41 +744,11 @@ function FullscreenPlayerInner({ onClosed }: { onClosed: () => void }) {
               <FormatBadge />
             </div>
 
-            {/* Mobile segmented switcher (< lg) */}
-            <div className="flex items-center gap-1 rounded-full bg-white/[0.07] p-1 text-xs font-medium backdrop-blur-xl lg:hidden">
-              {(
-                [
-                  { id: "player", label: "Player" },
-                  { id: "lyrics", label: "Lyrics" },
-                  { id: "queue", label: "Queue" }
-                ] as const
-              ).map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    setMobileTab(item.id);
-                    if (item.id === "lyrics" || item.id === "queue") {
-                      setRightTab(item.id);
-                    }
-                  }}
-                  className={cn(
-                    "min-h-[38px] rounded-full px-3.5 transition-colors duration-150",
-                    mobileTab === item.id
-                      ? "bg-white/[0.16] font-semibold text-white"
-                      : "text-white/65 hover:text-white"
-                  )}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-
             <button
               type="button"
               onClick={dismissAnimated}
               aria-label="Exit fullscreen"
-              className="inline-flex h-10 items-center gap-2 rounded-full bg-white/[0.07] px-3.5 text-xs font-semibold text-white backdrop-blur-xl transition-colors hover:bg-white/[0.14] active:scale-95 sm:px-4"
+              className="inline-flex h-10 items-center gap-2 rounded-full bg-white/[0.08] px-3.5 text-xs font-semibold text-white backdrop-blur-xl transition-colors hover:bg-white/[0.15] active:scale-95 sm:px-4"
             >
               <ChevronDown className="h-5 w-5 lg:hidden" />
               <Minimize2 className="hidden h-4 w-4 lg:inline" />
@@ -728,14 +760,19 @@ function FullscreenPlayerInner({ onClosed }: { onClosed: () => void }) {
         {/* Main Responsive 2-Column Split on Desktop (lg+) / Single Column on Mobile */}
         <div
           ref={scrollContainerRef}
-          className="relative z-10 mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-1 items-center gap-8 overflow-y-auto px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-2 sm:px-8 lg:grid-cols-[minmax(340px,460px)_1fr] lg:gap-12 lg:overflow-hidden lg:py-6"
+          className={cn(
+            "relative z-10 mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col pt-2 lg:grid lg:grid-cols-[minmax(340px,460px)_1fr] lg:items-center lg:gap-12 lg:overflow-hidden lg:px-8 lg:py-6",
+            !drawerOpen
+              ? "overflow-y-auto px-5 pb-3 sm:px-8"
+              : "overflow-hidden px-0 pb-0"
+          )}
         >
           {/* Left Column: Swipeable Artwork + Metadata + Scrub + Transport + Volume + Utility Strip */}
           <div
             data-player-column
             className={cn(
               "mx-auto flex w-full max-w-[420px] flex-col items-center lg:mx-0 lg:max-w-none lg:items-stretch",
-              mobileTab !== "player" && "hidden lg:flex"
+              drawerOpen && "hidden lg:flex"
             )}
           >
             {/* Swipeable Artwork Stage — Double-click / Double-tap left (-5s) or right (+5s) like YouTube */}
@@ -1012,8 +1049,8 @@ function FullscreenPlayerInner({ onClosed }: { onClosed: () => void }) {
               <button
                 type="button"
                 onClick={() => {
-                  setMobileTab("lyrics");
-                  setRightTab("lyrics");
+                  setDrawerOpen(true);
+                  setActivePanel("lyrics");
                 }}
                 aria-label="Open Lyrics"
                 className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-white/[0.07] px-4 py-2 text-xs font-medium text-white/85 transition-colors hover:bg-white/[0.13] active:scale-95 lg:hidden"
@@ -1126,53 +1163,109 @@ function FullscreenPlayerInner({ onClosed }: { onClosed: () => void }) {
             </div>
           </div>
 
-          {/* Right Column: Live Synced Lyrics & Up Next Queue */}
+          {/* Right Column: Live Synced Lyrics & Up Next Queue (seamless color-matched drawer on mobile, transparent on desktop) */}
           <div
             data-right-panel
             className={cn(
-              "flex h-full min-h-0 flex-col overflow-hidden lg:max-h-[78vh]",
-              mobileTab === "player" ? "hidden lg:flex" : "flex"
+              "flex min-h-0 w-full flex-1 flex-col overflow-hidden lg:h-full lg:max-h-[78vh] lg:flex-initial",
+              !drawerOpen
+                ? "hidden lg:flex"
+                : "mt-1 flex rounded-t-[24px] border-t border-white/[0.08] bg-[image:var(--drawer-bg)] px-4 pt-3 lg:mt-0 lg:transform-none lg:rounded-none lg:border-0 lg:bg-none lg:px-0 lg:pt-0"
             )}
+            style={
+              drawerOpen
+                ? ({
+                    "--drawer-bg": drawerGradient,
+                    transform:
+                      drawerDragY > 0
+                        ? `translate3d(0, ${drawerDragY}px, 0)`
+                        : undefined,
+                    transition: isDragging
+                      ? "none"
+                      : "transform 240ms cubic-bezier(0.22, 1, 0.36, 1)"
+                  } as React.CSSProperties)
+                : undefined
+            }
           >
-            {/* Desktop Segmented Switcher (lg+) */}
-            <div className="mb-4 hidden items-center justify-between lg:flex">
-              <div className="inline-flex items-center gap-1 rounded-full bg-white/[0.07] p-1 text-xs font-medium backdrop-blur-xl">
+            {/* Mobile YouTube Music Drawer Tab Bar (UP NEXT | LYRICS) */}
+            <div className="mb-3 shrink-0 lg:hidden">
+              <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-white/30" />
+              <div className="grid grid-cols-2 border-b border-white/[0.1]">
                 <button
                   type="button"
-                  onClick={() => setRightTab("lyrics")}
+                  onClick={() => setActivePanel("queue")}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-4 py-2 transition-colors",
-                    rightTab === "lyrics"
-                      ? "bg-white/[0.16] font-semibold text-white"
-                      : "text-white/65 hover:text-white"
+                    "relative pb-2.5 text-center text-xs font-semibold uppercase tracking-[0.12em] transition-colors",
+                    activePanel === "queue"
+                      ? "text-white"
+                      : "text-white/55 hover:text-white/80"
                   )}
                 >
-                  <Mic2 className="h-3.5 w-3.5" />
-                  Lyrics
+                  Up Next
+                  {activePanel === "queue" && (
+                    <span className="absolute inset-x-6 bottom-0 h-[2px] rounded-full bg-white" />
+                  )}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setRightTab("queue")}
+                  onClick={() => setActivePanel("lyrics")}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-4 py-2 transition-colors",
-                    rightTab === "queue"
-                      ? "bg-white/[0.16] font-semibold text-white"
-                      : "text-white/65 hover:text-white"
+                    "relative pb-2.5 text-center text-xs font-semibold uppercase tracking-[0.12em] transition-colors",
+                    activePanel === "lyrics"
+                      ? "text-white"
+                      : "text-white/55 hover:text-white/80"
                   )}
                 >
-                  <ListMusic className="h-3.5 w-3.5" />
-                  Up Next ({queue.length})
+                  Lyrics
+                  {activePanel === "lyrics" && (
+                    <span className="absolute inset-x-6 bottom-0 h-[2px] rounded-full bg-white" />
+                  )}
                 </button>
               </div>
+            </div>
+
+            {/* Desktop YouTube Music Underline Switcher (lg+) */}
+            <div className="mb-4 hidden border-b border-white/[0.1] lg:flex lg:gap-6">
+              <button
+                type="button"
+                onClick={() => setActivePanel("queue")}
+                className={cn(
+                  "relative inline-flex items-center gap-2 pb-3 text-xs font-semibold uppercase tracking-[0.12em] transition-colors",
+                  activePanel === "queue"
+                    ? "text-white"
+                    : "text-white/55 hover:text-white/85"
+                )}
+              >
+                <ListMusic className="h-3.5 w-3.5" />
+                Up Next ({queue.length})
+                {activePanel === "queue" && (
+                  <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-white" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActivePanel("lyrics")}
+                className={cn(
+                  "relative inline-flex items-center gap-2 pb-3 text-xs font-semibold uppercase tracking-[0.12em] transition-colors",
+                  activePanel === "lyrics"
+                    ? "text-white"
+                    : "text-white/55 hover:text-white/85"
+                )}
+              >
+                <Mic2 className="h-3.5 w-3.5" />
+                Lyrics
+                {activePanel === "lyrics" && (
+                  <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-white" />
+                )}
+              </button>
             </div>
 
             {/* Panel Body */}
             <div
               data-panel-scroll
-              className="min-h-0 flex-1 overflow-y-auto pr-1 sm:pr-3"
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1 sm:pr-3"
             >
-              {(rightTab === "lyrics" && mobileTab !== "queue") ||
-              mobileTab === "lyrics" ? (
+              {activePanel === "lyrics" ? (
                 lyrics?.synced && lyrics.synced.length > 0 ? (
                   <div
                     key="lyrics-panel"
@@ -1216,109 +1309,195 @@ function FullscreenPlayerInner({ onClosed }: { onClosed: () => void }) {
                   </div>
                 )
               ) : (
-                <div key="queue-panel" className="sangeet-panel-enter space-y-2 py-2">
-                  <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-white/55 lg:hidden">
-                    Up Next ({queue.length})
-                  </p>
+                <div key="queue-panel" className="sangeet-panel-enter pb-6 pt-1">
+                  {/* YouTube Music-style Autoplay + Queue Header */}
+                  <div className="mb-3 flex items-center justify-between gap-3 px-1">
+                    <div>
+                      <p className="text-xs font-semibold text-white/90">
+                        Playing next
+                      </p>
+                      <p className="text-[11px] text-white/50">
+                        {queue.length} {queue.length === 1 ? "song" : "songs"} in queue
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={autoplayRadio}
+                      onClick={() => setAutoplayRadio(!autoplayRadio)}
+                      className="inline-flex items-center gap-2 rounded-full bg-white/[0.08] px-3 py-1.5 text-[11px] font-medium text-white/85 transition-colors hover:bg-white/[0.14]"
+                    >
+                      <span>Autoplay</span>
+                      <span
+                        className={cn(
+                          "relative inline-flex h-4 w-7 items-center rounded-full transition-colors",
+                          autoplayRadio ? "bg-encore-accent" : "bg-white/25"
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "h-3 w-3 rounded-full bg-white transition-transform",
+                            autoplayRadio ? "translate-x-3.5" : "translate-x-0.5"
+                          )}
+                        />
+                      </span>
+                    </button>
+                  </div>
+
                   {queue.length === 0 ? (
                     <div className="flex min-h-[260px] flex-col items-center justify-center text-white/55">
                       <ListMusic className="mb-3 h-9 w-9 opacity-45" />
                       <p className="text-sm font-medium">Your queue is empty.</p>
+                      <p className="mt-1 text-xs text-white/40">
+                        {autoplayRadio
+                          ? "Similar songs will load automatically."
+                          : "Turn on Autoplay to keep music playing."}
+                      </p>
                     </div>
                   ) : (
-                    queue.map((t, idx) => (
-                      <div
-                        key={`${t.id}-${idx}`}
-                        data-player-queue-idx={idx}
-                        className={cn(
-                          "flex w-full items-center gap-1.5 rounded-2xl bg-white/[0.06] p-2 transition-all hover:bg-white/[0.11]",
-                          dragQueueIdx === idx && "scale-[1.01] bg-white/[0.14] opacity-90",
-                          overQueueIdx === idx &&
-                            dragQueueIdx !== null &&
-                            dragQueueIdx !== idx &&
-                            "ring-2 ring-encore-accent/70"
-                        )}
-                      >
-                        <button
-                          type="button"
-                          aria-label={`Drag to reorder ${t.title}`}
-                          title="Hold & drag to reorder"
-                          onTouchStart={(e) => e.stopPropagation()}
-                          onPointerDown={(e) => {
-                            e.stopPropagation();
-                            e.currentTarget.setPointerCapture(e.pointerId);
-                            setDragQueueIdx(idx);
-                            setOverQueueIdx(idx);
-                          }}
-                          onPointerMove={(e) => {
-                            if (dragQueueIdx === null) return;
-                            e.stopPropagation();
-                            const el = document
-                              .elementFromPoint(e.clientX, e.clientY)
-                              ?.closest<HTMLElement>("[data-player-queue-idx]");
-                            const target = el?.dataset.playerQueueIdx;
-                            if (target !== undefined) {
-                              const parsed = Number(target);
-                              if (!Number.isNaN(parsed)) setOverQueueIdx(parsed);
-                            }
-                          }}
-                          onPointerUp={(e) => {
-                            e.stopPropagation();
-                            if (
+                    <div className="divide-y divide-white/[0.06]">
+                      {queue.map((t, idx) => (
+                        <div
+                          key={`${t.id}-${idx}`}
+                          data-player-queue-idx={idx}
+                          className={cn(
+                            "flex w-full items-center gap-2 rounded-xl px-1.5 py-2 transition-colors hover:bg-white/[0.08]",
+                            dragQueueIdx === idx && "bg-white/[0.14] opacity-90",
+                            overQueueIdx === idx &&
                               dragQueueIdx !== null &&
-                              overQueueIdx !== null &&
-                              dragQueueIdx !== overQueueIdx
-                            ) {
-                              moveQueueItem(dragQueueIdx, overQueueIdx);
-                            }
-                            setDragQueueIdx(null);
-                            setOverQueueIdx(null);
-                          }}
-                          onPointerCancel={(e) => {
-                            e.stopPropagation();
-                            setDragQueueIdx(null);
-                            setOverQueueIdx(null);
-                          }}
-                          className="flex h-10 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-white/45 transition-colors hover:text-white active:cursor-grabbing"
+                              dragQueueIdx !== idx &&
+                              "ring-1 ring-white/50"
+                          )}
                         >
-                          <GripVertical className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => playTrack(t, queue.slice(idx))}
-                          className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 text-left"
-                        >
-                          <TrackArtwork
-                            src={t.thumbnail}
-                            trackId={t.id}
-                            alt={t.title}
-                            className="h-11 w-11 shrink-0 rounded-lg"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium text-white">
-                              {t.title}
-                            </p>
-                            <p className="truncate text-xs text-white/60">
-                              {t.artist}
-                            </p>
-                          </div>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => removeFromQueue(idx)}
-                          aria-label={`Remove ${t.title} from queue`}
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/55 transition-colors hover:bg-white/[0.1] hover:text-encore-negative"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    ))
+                          <button
+                            type="button"
+                            onClick={() => playTrack(t, queue.slice(idx))}
+                            className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 text-left"
+                          >
+                            <TrackArtwork
+                              src={t.thumbnail}
+                              trackId={t.id}
+                              alt={t.title}
+                              className="h-11 w-11 shrink-0 rounded-md"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-[13.5px] font-medium text-white">
+                                {t.title}
+                              </p>
+                              <p className="truncate text-xs text-white/60">
+                                {t.artist}
+                              </p>
+                            </div>
+                            {t.durationText && (
+                              <span className="shrink-0 font-mono text-[11px] tabular-nums text-white/45">
+                                {t.durationText}
+                              </span>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Drag to reorder ${t.title}`}
+                            title="Hold & drag to reorder"
+                            onTouchStart={(e) => e.stopPropagation()}
+                            onPointerDown={(e) => {
+                              e.stopPropagation();
+                              e.currentTarget.setPointerCapture(e.pointerId);
+                              setDragQueueIdx(idx);
+                              setOverQueueIdx(idx);
+                            }}
+                            onPointerMove={(e) => {
+                              if (dragQueueIdx === null) return;
+                              e.stopPropagation();
+                              const el = document
+                                .elementFromPoint(e.clientX, e.clientY)
+                                ?.closest<HTMLElement>("[data-player-queue-idx]");
+                              const target = el?.dataset.playerQueueIdx;
+                              if (target !== undefined) {
+                                const parsed = Number(target);
+                                if (!Number.isNaN(parsed)) setOverQueueIdx(parsed);
+                              }
+                            }}
+                            onPointerUp={(e) => {
+                              e.stopPropagation();
+                              if (
+                                dragQueueIdx !== null &&
+                                overQueueIdx !== null &&
+                                dragQueueIdx !== overQueueIdx
+                              ) {
+                                moveQueueItem(dragQueueIdx, overQueueIdx);
+                              }
+                              setDragQueueIdx(null);
+                              setOverQueueIdx(null);
+                            }}
+                            onPointerCancel={(e) => {
+                              e.stopPropagation();
+                              setDragQueueIdx(null);
+                              setOverQueueIdx(null);
+                            }}
+                            className="flex h-10 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-white/40 transition-colors hover:text-white active:cursor-grabbing"
+                          >
+                            <GripVertical className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeFromQueue(idx)}
+                            aria-label={`Remove ${t.title} from queue`}
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white/45 transition-colors hover:bg-white/[0.1] hover:text-encore-negative"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
               )}
             </div>
           </div>
         </div>
+
+        {/* Seamless Color-Matched YouTube Music Bottom Dock on Mobile (< lg) */}
+        {!drawerOpen && (
+          <div
+            className="relative z-20 shrink-0 rounded-t-[22px] border-t border-white/[0.08] px-4 pb-[max(10px,env(safe-area-inset-bottom))] pt-2 lg:hidden"
+            style={{
+              background: drawerGradient,
+              transform:
+                drawerDragY < 0
+                  ? `translate3d(0, ${drawerDragY * 0.45}px, 0)`
+                  : undefined,
+              transition: isDragging
+                ? "none"
+                : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)"
+            }}
+          >
+            <div className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-white/30" />
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(true);
+                  setActivePanel("queue");
+                }}
+                className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl text-xs font-semibold uppercase tracking-[0.12em] text-white/85 transition-colors hover:bg-white/[0.08] active:scale-95"
+              >
+                <ListMusic className="h-3.5 w-3.5" />
+                <span>Up Next</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(true);
+                  setActivePanel("lyrics");
+                }}
+                className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl text-xs font-semibold uppercase tracking-[0.12em] text-white/85 transition-colors hover:bg-white/[0.08] active:scale-95"
+              >
+                <Mic2 className="h-3.5 w-3.5" />
+                <span>Lyrics</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </>
   );

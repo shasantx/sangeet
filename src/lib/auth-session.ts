@@ -18,6 +18,7 @@ export interface SessionPayload {
 export interface OAuthStatePayload {
   nonce: string;
   android: boolean;
+  desktopPort?: number;
   returnTo: string;
   exp: number;
 }
@@ -160,12 +161,21 @@ export function verifySession(token?: string): SessionPayload | null {
 
 export function createOAuthState(options: {
   android: boolean;
+  desktopPort?: number;
   returnTo?: string | null;
 }): { state: string; nonce: string } {
   const nonce = crypto.randomBytes(24).toString("base64url");
+  const validDesktopPort =
+    typeof options.desktopPort === "number" &&
+    Number.isInteger(options.desktopPort) &&
+    options.desktopPort >= 1024 &&
+    options.desktopPort <= 65535
+      ? options.desktopPort
+      : undefined;
   const payload: OAuthStatePayload = {
     nonce,
     android: Boolean(options.android),
+    ...(validDesktopPort ? { desktopPort: validDesktopPort } : {}),
     returnTo: sanitizeReturnTo(
       options.returnTo,
       options.android ? "/home?google=success" : "/home"

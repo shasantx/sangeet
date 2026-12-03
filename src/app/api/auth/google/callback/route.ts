@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
     isAndroidApp ? "/home?google=success" : "/home"
   );
 
-  const origin = process.env.APP_URL || request.nextUrl.origin;
+  const origin = (process.env.APP_URL || request.nextUrl.origin).trim();
   const redirectUri = `${origin.replace(/\/$/, "")}/api/auth/google/callback`;
 
   try {
@@ -63,8 +63,8 @@ export async function GET(request: NextRequest) {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         code,
-        client_id: process.env.GOOGLE_CLIENT_ID!,
-        client_secret: process.env.GOOGLE_CLIENT_SECRET!,
+        client_id: (process.env.GOOGLE_CLIENT_ID || "").trim(),
+        client_secret: (process.env.GOOGLE_CLIENT_SECRET || "").trim(),
         redirect_uri: redirectUri,
         grant_type: "authorization_code"
       }),
@@ -127,6 +127,22 @@ export async function GET(request: NextRequest) {
     });
 
     const cookieOptions = getSessionCookieOptions();
+
+    // RFC 8252 loopback handoff for the native Windows desktop app (Sangeet.exe)
+    const desktopPort = verifiedState.desktopPort;
+    if (
+      typeof desktopPort === "number" &&
+      Number.isInteger(desktopPort) &&
+      desktopPort >= 1024 &&
+      desktopPort <= 65535
+    ) {
+      const loopbackUrl = `http://127.0.0.1:${desktopPort}/auth/callback?session=${encodeURIComponent(token)}&returnTo=${encodeURIComponent(safeReturnTo)}`;
+      const res = NextResponse.redirect(loopbackUrl, {
+        headers: { "Cache-Control": "no-store, private" }
+      });
+      res.cookies.set(OAUTH_STATE_COOKIE, "", getOAuthStateCookieOptions(0));
+      return res;
+    }
 
     // Redirect back directly into the native Sangeet Android APK via custom scheme deep link
     if (isAndroidApp) {

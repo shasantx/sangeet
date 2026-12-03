@@ -714,9 +714,13 @@ function createMainWindow() {
 
   const loadOfflinePlayer = () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
-    const offlinePath = path.join(__dirname, "../public/offline.html");
-    if (fs.existsSync(offlinePath)) {
-      mainWindow.loadFile(offlinePath).catch(() => {});
+    const desktopOfflinePath = path.join(__dirname, "../desktop-rust/dist/index.html");
+    const fallbackOfflinePath = path.join(__dirname, "../public/offline.html");
+    const targetPath = fs.existsSync(desktopOfflinePath)
+      ? desktopOfflinePath
+      : fallbackOfflinePath;
+    if (fs.existsSync(targetPath)) {
+      mainWindow.loadFile(targetPath).catch(() => {});
     }
   };
 

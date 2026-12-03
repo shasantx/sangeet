@@ -12,6 +12,7 @@ import { TrackArtwork } from "@/components/music/track-artwork";
 import { SiteFooter } from "@/components/shell/site-footer";
 import { usePlayerStore } from "@/store/player-store";
 import { useLibraryStore } from "@/store/library-store";
+import { rankForCurrentMood } from "@/store/listening-store";
 import { useToastStore } from "@/store/toast-store";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +28,7 @@ export default function HomePage() {
   const [mood, setMood] = useState<string>("all");
   const [shelves, setShelves] = useState<HomeShelf[]>([]);
   const [madeForYou, setMadeForYou] = useState<Track[]>([]);
+  const [artistMix, setArtistMix] = useState<{ artist: string; tracks: Track[] } | null>(null);
   const [loading, setLoading] = useState(true);
 
   const currentTrack = usePlayerStore((s) => s.currentTrack);
@@ -45,6 +47,24 @@ export default function HomePage() {
 
   // Personalized Made For You shelf seeded from user's top recent or liked track
   const seedTrackId = likedTracks[0]?.id || recentlyPlayed[0]?.id || "";
+  const topArtistName = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const t of [...likedTracks.slice(0, 20), ...recentlyPlayed.slice(0, 20)]) {
+      const name = t.artist?.split(",")[0]?.trim();
+      if (!name || name === "Unknown Artist" || name === "Local Music") continue;
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+    let best = "";
+    let max = 0;
+    for (const [name, c] of counts) {
+      if (c > max) {
+        max = c;
+        best = name;
+      }
+    }
+    return best;
+  }, [likedTracks, recentlyPlayed]);
+
   useEffect(() => {
     if (!seedTrackId || seedTrackId.startsWith("local_")) return;
     let cancelled = false;
@@ -52,7 +72,7 @@ export default function HomePage() {
       .then((r) => r.json())
       .then((data) => {
         if (!cancelled && Array.isArray(data?.tracks)) {
-          setMadeForYou(data.tracks.slice(0, 12));
+          setMadeForYou(rankForCurrentMood(data.tracks).slice(0, 12));
         }
       })
       .catch(() => {});
@@ -60,6 +80,29 @@ export default function HomePage() {
       cancelled = true;
     };
   }, [seedTrackId]);
+
+  // YouTube Music-style "Because you listen to [Top Artist]" shelf
+  useEffect(() => {
+    if (!topArtistName) {
+      setArtistMix(null);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/music/search?q=${encodeURIComponent(`${topArtistName} songs`)}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.tracks) && data.tracks.length > 0) {
+          setArtistMix({
+            artist: topArtistName,
+            tracks: rankForCurrentMood(data.tracks as Track[]).slice(0, 12)
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [topArtistName]);
 
   useEffect(() => {
     let cancelled = false;
@@ -99,10 +142,12 @@ export default function HomePage() {
     };
   }, [mood]);
 
-  // Up to 16 tracks chunked into 4-row vertical columns (authentic YouTube Music Quick Picks)
+  // Up to 16 tracks chunked into 4-row vertical columns (authentic YouTube Music Quick Picks ranked by taste)
   const quickPicks: Track[] = useMemo(() => {
     const combined = [
-      ...recentlyPlayed,
+      ...madeForYou.slice(0, 8),
+      ...likedTracks.slice(0, 6),
+      ...recentlyPlayed.slice(0, 6),
       ...(shelves[0]?.items ?? []),
       ...(shelves[1]?.items ?? []),
       ...(shelves[2]?.items ?? [])
@@ -114,10 +159,29 @@ export default function HomePage() {
         seen.add(t.id);
         unique.push(t);
       }
-      if (unique.length >= 16) break;
+      if (unique.length >= 24) break;
     }
-    return unique;
-  }, [recentlyPlayed, shelves]);
+    return rankForCurrentMood(unique).slice(0, 16);
+  }, [madeForYou, likedTracks, recentlyPlayed, shelves]);
+
+  const personalizedShelves = useMemo(() => {
+    const base = shelves.map((s) => ({
+      ...s,
+      items: rankForCurrentMood(s.items)
+    }));
+    if (artistMix && artistMix.tracks.length > 0 && mood === "all") {
+      return [
+        {
+          id: "because-you-listen",
+          title: `Because you listen to ${artistMix.artist}`,
+          subtitle: "Personalized from your listening taste",
+          items: artistMix.tracks
+        },
+        ...base
+      ];
+    }
+    return base;
+  }, [shelves, artistMix, mood]);
 
   const quickPickColumns = useMemo(() => {
     const cols: Track[][] = [];
@@ -552,7 +616,7 @@ export default function HomePage() {
             ))}
           </div>
         ) : (
-          shelves.map((shelf) => (
+          personalizedShelves.map((shelf) => (
             <section key={shelf.id}>
               <div className="mb-3">
                 <h2 className="text-xl font-semibold tracking-tight text-encore-text">

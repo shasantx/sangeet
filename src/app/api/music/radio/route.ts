@@ -33,7 +33,13 @@ export async function GET(request: NextRequest) {
     // Fallback to similar-artist/title search when YouTube mix is empty or track is local/Audius
     if (tracks.length === 0 && fallbackQuery) {
       const search = await searchYouTubeMusic(fallbackQuery);
-      tracks = search.tracks.slice(0, 15);
+      tracks = search.tracks.filter((t) => t.id !== videoId).slice(0, 15);
+    }
+
+    // Final safety net so endless radio never stops playing
+    if (tracks.length === 0) {
+      const trending = await searchYouTubeMusic("top music hits official audio");
+      tracks = trending.tracks.filter((t) => t.id !== videoId).slice(0, 15);
     }
 
     return NextResponse.json(

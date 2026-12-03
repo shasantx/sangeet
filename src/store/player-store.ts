@@ -289,7 +289,7 @@ export const usePlayerStore = create<PlayerState>()(
         const nextIsDirect = Boolean(
           next.localUrl || next.offlineId || next.streamUrl
         );
-        if (remaining.length < 3 && autoplayRadio && !nextIsDirect) {
+        if (remaining.length < 4 && autoplayRadio && !nextIsDirect) {
           void get().fetchRadioForTrack(next.id);
         }
       },
@@ -402,10 +402,13 @@ export const usePlayerStore = create<PlayerState>()(
         set({ radioLoading: true });
         try {
           const state = get();
-          // Chain from the last unseeded queue track on repeated Radio clicks so every click discovers fresh songs
+          // Chain from the last unseeded queue track on repeated Radio clicks so every click discovers fresh songs.
+          // If the queue is empty, allow re-seeding the current track so autoplay never stalls.
           let seedTrack = state.currentTrack;
           let seedId = videoId;
-          if (radioSeededIds.has(videoId) && state.queue.length > 0) {
+          if (state.queue.length === 0) {
+            radioSeededIds.delete(videoId);
+          } else if (radioSeededIds.has(videoId)) {
             const unseeded = [...state.queue]
               .reverse()
               .find((t) => !radioSeededIds.has(t.id));

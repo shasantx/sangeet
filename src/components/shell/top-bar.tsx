@@ -168,7 +168,7 @@ export function TopBar() {
     };
   }, [query, focused]);
 
-  // Press "/" anywhere to focus search
+  // Press "/" anywhere or tap mobile bottom Search orb to focus top search bar
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -183,12 +183,35 @@ export function TopBar() {
       }
       if (e.key === "/") {
         e.preventDefault();
+        setFocused(true);
         inputRef.current?.focus();
       }
     };
+    const onFocusTopSearch = () => {
+      if (inputRef.current && inputRef.current.offsetParent !== null) {
+        setFocused(true);
+        inputRef.current.focus();
+        inputRef.current.select();
+      } else {
+        window.dispatchEvent(new Event("sangeet:open-command"));
+      }
+    };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("sangeet:focus-top-search", onFocusTopSearch);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("sangeet:focus-top-search", onFocusTopSearch);
+    };
   }, []);
+
+  // Prefetch primary desktop routes so switching tabs feels instantaneous
+  useEffect(() => {
+    ["/home", "/explore", "/library", "/jam", "/offline", "/queue"].forEach(
+      (route) => {
+        router.prefetch(route);
+      }
+    );
+  }, [router]);
 
   const isShowingSuggestions = query.trim().length >= 2 && suggestions.length > 0;
   const isShowingRecents = query.trim().length === 0 && recentSearches.length > 0;
@@ -234,7 +257,7 @@ export function TopBar() {
     <header
       data-tauri-drag-region
       className={cn(
-        "sangeet-glass-navbar fixed inset-x-0 top-0 z-30 flex min-h-16 shrink-0 items-center justify-between gap-2 bg-encore-shell/90 pl-[max(14px,env(safe-area-inset-left))] pr-[max(14px,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] select-none sm:px-4",
+        "sangeet-glass-navbar fixed inset-x-0 top-0 z-30 flex min-h-16 shrink-0 items-center justify-between gap-2 border-b border-white/[0.06] bg-encore-shell/75 pl-[max(14px,env(safe-area-inset-left))] pr-[max(14px,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] backdrop-blur-2xl select-none sm:px-4",
         theme === "dark" ? "stage-tone-dark" : "stage-tone-light"
       )}
     >
@@ -470,29 +493,40 @@ export function TopBar() {
           )}
         </GlassIconButton>
 
-        <button
-          ref={profileTriggerRef}
-          type="button"
-          onClick={() => setProfileOpen((o) => !o)}
-          aria-expanded={profileOpen}
-          aria-label="Profile menu"
-          className="dhun-glass-orb flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xs font-medium text-encore-text transition-colors hover:bg-encore-highlight sm:w-auto sm:gap-2 sm:pl-1.5 sm:pr-3"
+        <LiquidGlass
+          radius={999}
+          bezelWidth={18}
+          refraction={0.85}
+          interactive
+          variant={theme === "dark" ? "dark" : "clear"}
+          className="h-11 shrink-0"
         >
-          {user?.avatar ? (
-            <img
-              src={user.avatar}
-              alt={profileLabel}
-              className="h-8 w-8 shrink-0 rounded-full object-cover"
-            />
-          ) : (
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-encore-tinted text-encore-accent">
-              <User className="h-4 w-4" strokeWidth={1.7} />
-            </span>
-          )}
-          <span className="hidden max-w-[84px] truncate sm:inline lg:max-w-[104px]">
-            {profileLabel}
-          </span>
-        </button>
+          <div className="flex h-11 items-center p-1">
+            <button
+              ref={profileTriggerRef}
+              type="button"
+              onClick={() => setProfileOpen((o) => !o)}
+              aria-expanded={profileOpen}
+              aria-label="Profile menu"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-xs font-medium text-encore-text transition-colors hover:bg-encore-hover sm:w-auto sm:gap-2 sm:pl-0.5 sm:pr-2.5"
+            >
+              {user?.avatar ? (
+                <img
+                  src={user.avatar}
+                  alt={profileLabel}
+                  className="h-8 w-8 shrink-0 rounded-full object-cover"
+                />
+              ) : (
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-encore-tinted text-encore-accent">
+                  <User className="h-4 w-4" strokeWidth={1.7} />
+                </span>
+              )}
+              <span className="hidden max-w-[84px] truncate leading-none sm:inline lg:max-w-[104px]">
+                {profileLabel}
+              </span>
+            </button>
+          </div>
+        </LiquidGlass>
 
         {/* Curved Smooth Desktop Window Controls (always visible on Windows, including 420px mini-player) */}
         {isWindows && (

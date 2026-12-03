@@ -1,3 +1,4 @@
+import YTMusic, { type SongDetailed } from "ytmusic-api";
 import type {
   AlbumSummary,
   ArtistSummary,
@@ -5,7 +6,51 @@ import type {
   SearchResult,
   Track
 } from "@/types/music";
-import { parseDurationToSeconds } from "@/lib/utils";
+import { formatTime, parseDurationToSeconds } from "@/lib/utils";
+
+let ytMusicClientPromise: Promise<YTMusic> | null = null;
+
+async function getYTMusicClient(): Promise<YTMusic> {
+  if (!ytMusicClientPromise) {
+    ytMusicClientPromise = (async () => {
+      const client = new YTMusic();
+      await client.initialize({ GL: "US", HL: "en" });
+      return client;
+    })().catch((err) => {
+      ytMusicClientPromise = null;
+      throw err;
+    });
+  }
+  return ytMusicClientPromise;
+}
+
+function mapSongDetailedToTrack(song: SongDetailed): Track {
+  const bestThumb =
+    Array.isArray(song.thumbnails) && song.thumbnails.length > 0
+      ? song.thumbnails[song.thumbnails.length - 1]?.url
+      : undefined;
+  const durationSec =
+    typeof song.duration === "number" && Number.isFinite(song.duration) && song.duration > 0
+      ? song.duration
+      : 0;
+  const artistNames =
+    Array.isArray(song.artists) && song.artists.length > 0
+      ? song.artists.map((a) => a.name).filter(Boolean).join(", ")
+      : song.artist?.name || "Unknown Artist";
+
+  return {
+    id: song.videoId,
+    title: song.name || "Unknown Track",
+    artist: artistNames || "Unknown Artist",
+    artistId: song.artist?.artistId ?? song.artists?.[0]?.artistId ?? undefined,
+    album: song.album?.name ?? undefined,
+    albumId: song.album?.albumId ?? undefined,
+    duration: durationSec,
+    durationText: durationSec > 0 ? formatTime(durationSec) : "3:30",
+    thumbnail: upscaleThumbnail(bestThumb, song.videoId),
+    explicit: Boolean(song.explicit)
+  };
+}
 
 const YTMUSIC_BASE = "https://music.youtube.com/youtubei/v1";
 
@@ -391,6 +436,51 @@ export async function searchYouTubeMusic(query: string): Promise<SearchResult> {
     }
   }
 
+  // Resilient fallback via ytmusic-api if raw InnerTube returned no tracks
+  if (tracks.length === 0) {
+    try {
+      const yt = await getYTMusicClient();
+      const [ytSongs, ytArtists, ytAlbums] = await Promise.all([
+        yt.searchSongs(cleanQuery).catch(() => []),
+        artists.length === 0 ? yt.searchArtists(cleanQuery).catch(() => []) : Promise.resolve([]),
+        albums.length === 0 ? yt.searchAlbums(cleanQuery).catch(() => []) : Promise.resolve([])
+      ]);
+      for (const song of ytSongs) {
+        if (song?.videoId && !seenTrackIds.has(song.videoId)) {
+          seenTrackIds.add(song.videoId);
+          tracks.push(mapSongDetailedToTrack(song));
+        }
+      }
+      for (const a of ytArtists) {
+        if (a?.artistId && !seenArtistIds.has(a.artistId)) {
+          seenArtistIds.add(a.artistId);
+          const thumb = a.thumbnails?.[a.thumbnails.length - 1]?.url;
+          artists.push({
+            id: a.artistId,
+            name: a.name,
+            thumbnail: upscaleThumbnail(thumb)
+          });
+        }
+      }
+      for (const alb of ytAlbums) {
+        if (alb?.albumId && !seenAlbumIds.has(alb.albumId)) {
+          seenAlbumIds.add(alb.albumId);
+          const thumb = alb.thumbnails?.[alb.thumbnails.length - 1]?.url;
+          albums.push({
+            id: alb.albumId,
+            title: alb.name,
+            artist: alb.artist?.name || "Artist",
+            artistId: alb.artist?.artistId ?? undefined,
+            year: alb.year ? String(alb.year) : undefined,
+            thumbnail: upscaleThumbnail(thumb)
+          });
+        }
+      }
+    } catch {
+      // Fall through with whatever results were parsed
+    }
+  }
+
   return {
     query: cleanQuery,
     topResult: tracks[0] ?? null,
@@ -552,6 +642,28 @@ export async function getHomeShelves(mood = "all"): Promise<HomeShelf[]> {
 
 export async function getRadioTracks(videoId: string): Promise<Track[]> {
   if (!videoId) return [];
+
+  const tracks: Track[] = [];
+  const seen = new Set<string>([videoId]);
+
+  // 1. Primary: ytmusic-api getUpNexts (maintained InnerTube client & parser)
+  try {
+    const yt = await getYTMusicClient();
+    const upNexts = await yt.getUpNexts(videoId);
+    for (const song of upNexts) {
+      if (!song?.videoId || seen.has(song.videoId)) continue;
+      seen.add(song.videoId);
+      tracks.push(mapSongDetailedToTrack(song));
+    }
+    if (tracks.length >= 6) {
+      return tracks.slice(0, 20);
+    }
+  } catch {
+    // Reset client on failure and fall back to direct InnerTube next endpoint
+    ytMusicClientPromise = null;
+  }
+
+  // 2. Fallback: direct InnerTube next endpoint
   try {
     const data = await ytFetch("next", {
       videoId,
@@ -563,9 +675,6 @@ export async function getRadioTracks(videoId: string): Promise<Track[]> {
       data?.contents?.singleColumnMusicWatchNextResultsRenderer?.tabbedRenderer
         ?.watchNextTabbedResultsRenderer?.tabs?.[0]?.tabRenderer?.content
         ?.musicQueueRenderer?.content?.playlistPanelRenderer?.contents ?? [];
-
-    const tracks: Track[] = [];
-    const seen = new Set<string>([videoId]);
 
     for (const item of contents) {
       const r = item?.playlistPanelVideoRenderer;
@@ -593,9 +702,9 @@ export async function getRadioTracks(videoId: string): Promise<Track[]> {
       });
     }
 
-    return tracks.slice(0, 18);
+    return tracks.slice(0, 20);
   } catch {
-    return [];
+    return tracks.slice(0, 20);
   }
 }
 

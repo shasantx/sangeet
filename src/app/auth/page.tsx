@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/store/auth-store";
 import { useUIStore } from "@/store/ui-store";
-import { usePlatform } from "@/lib/platform";
+import { getWindowsBridge, usePlatform } from "@/lib/platform";
 import { SangeetLogo } from "@/components/ui/sangeet-logo";
 import { cn } from "@/lib/utils";
 
@@ -149,6 +149,13 @@ function AuthContent() {
 
             <a
               href="/api/auth/google"
+              onClick={(e) => {
+                const winBridge = getWindowsBridge();
+                if (winBridge?.startGoogleLogin) {
+                  e.preventDefault();
+                  void winBridge.startGoogleLogin();
+                }
+              }}
               className="flex h-12 w-full items-center justify-center gap-2.5 rounded-full bg-encore-elevated px-5 text-sm font-medium text-encore-text transition-colors duration-150 hover:bg-encore-elevated-highlight active:scale-[0.985]"
             >
               <GoogleIcon />

@@ -1,7 +1,9 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { WifiOff } from "lucide-react";
 import { TopBar } from "@/components/shell/top-bar";
 import { LeftSidebar } from "@/components/shell/left-sidebar";
 import { RightPanel } from "@/components/shell/right-panel";
@@ -12,6 +14,7 @@ import { DownloadProgressTray } from "@/components/shell/download-progress-tray"
 import { CreatePlaylistModal } from "@/components/music/create-playlist-modal";
 import { PlaybackEngine } from "@/components/player/playback-engine";
 import { ListeningTracker } from "@/components/player/listening-tracker";
+import { AccountSyncBridge } from "@/components/shell/account-sync-bridge";
 import { CommandPalette } from "@/components/shell/command-palette";
 import { MobileNowPlayingSheet } from "@/components/player/mobile-now-playing-sheet";
 import { FullscreenPlayer } from "@/components/player/fullscreen-player";
@@ -31,6 +34,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const currentTrack = usePlayerStore((s) => s.currentTrack);
   const rightTab = useUIStore((s) => s.rightTab);
   const hasTrack = Boolean(currentTrack);
+  const [isOffline, setIsOffline] = useState(false);
+
+  useEffect(() => {
+    setIsOffline(typeof navigator !== "undefined" && !navigator.onLine);
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
 
   const isStandalone = STANDALONE_ROUTES.has(pathname);
 
@@ -55,10 +71,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <TopBar />
           </Suspense>
 
-          {/* 3-panel Studio Desktop grid + mobile scroll canvas */}
-          <div className="relative z-10 flex min-h-0 flex-1 gap-2 px-0 sm:px-2 md:pb-2">
-            {/* LeftSidebar offset below floating TopBar pill */}
-            <div className="hidden h-full shrink-0 pt-[68px] md:flex">
+          {/* 3-panel Studio Desktop grid + mobile scroll canvas (starts cleanly below fixed TopBar so scrollbar never collides with window controls) */}
+          <div className="relative z-10 flex min-h-0 flex-1 gap-2 px-0 pt-[68px] sm:px-2 md:pb-2">
+            {/* LeftSidebar aligned below TopBar */}
+            <div className="hidden h-full shrink-0 md:flex">
               {hydrated ? (
                 <LeftSidebar />
               ) : (
@@ -66,14 +82,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </div>
 
-            {/* Main spans full height BEHIND floating TopBar & FloatingNav, inset for curved screens */}
+            {/* Main scrollable canvas cleanly below TopBar */}
             <main
               className={cn(
                 "relative h-full min-w-0 flex-1 overflow-y-auto overscroll-contain bg-encore-base/70 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] sm:rounded-panel md:pb-8",
                 hydrated && hasTrack ? "pb-44" : "pb-28"
               )}
             >
-              <div className="relative z-10 min-h-full pt-[68px]">
+              <div className="relative z-10 min-h-full pt-1">
+                {hydrated && isOffline && pathname !== "/offline" && (
+                  <div className="mx-3 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200 sm:mx-6">
+                    <span className="flex items-center gap-2 font-medium">
+                      <WifiOff className="h-3.5 w-3.5 shrink-0" />
+                      Offline mode — online streaming needs internet, your downloads are ready.
+                    </span>
+                    <Link
+                      href="/offline"
+                      className="rounded-full bg-white/15 px-3 py-1 font-semibold text-white transition-colors hover:bg-white/25"
+                    >
+                      Open Downloads
+                    </Link>
+                  </div>
+                )}
                 {children}
               </div>
             </main>
@@ -81,7 +111,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {/* RightPanel: desktop/tablet (md+) only so mobile/Android never shows a stuck overlay */}
             {hydrated ? (
               rightTab ? (
-                <div className="hidden md:contents xl:flex xl:h-full xl:shrink-0 xl:pt-[68px]">
+                <div className="hidden md:contents xl:flex xl:h-full xl:shrink-0">
                   <RightPanel />
                 </div>
               ) : null
@@ -116,6 +146,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Mounted ONCE globally so navigating / -> /home NEVER destroys or stops playback */}
       <PlaybackEngine />
       <ListeningTracker />
+      <AccountSyncBridge />
     </>
   );
 }

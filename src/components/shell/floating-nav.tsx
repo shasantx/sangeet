@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { GlassTabBar, type GlassTabItem } from "glasskit-liquid-glass";
 import { ArrowRight, Home, Library, ListMusic, Menu, Search, X } from "lucide-react";
@@ -69,11 +69,28 @@ export function FloatingNav() {
   const navWrapRef = useRef<HTMLDivElement | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [isSearching, setIsSearching] = useState(false);
+  const [optimisticIndex, setOptimisticIndex] = useState<number | null>(null);
 
-  const activeIndex = useMemo(() => {
+  const routeActiveIndex = useMemo(() => {
     const idx = TAB_ROUTES.findIndex((t) => t.match(pathname));
     return idx >= 0 ? idx : 0;
   }, [pathname]);
+
+  const activeIndex = optimisticIndex ?? routeActiveIndex;
+
+  // Clear optimistic highlight once route finishes transitioning
+  useEffect(() => {
+    setOptimisticIndex(null);
+  }, [pathname]);
+
+  // Eagerly prefetch all mobile tabs on mount so switching feels instant like Spotify / YouTube Music
+  useEffect(() => {
+    ["/home", "/library", "/queue", "/more", "/offline", "/explore"].forEach(
+      (route) => {
+        router.prefetch(route);
+      }
+    );
+  }, [router]);
 
   const items: GlassTabItem[] = useMemo(
     () =>
@@ -179,6 +196,13 @@ export function FloatingNav() {
 
   const handleClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement | null;
+    // Tapping the bottom search orb focuses the top search bar instead of opening a duplicate bottom input
+    if (target?.closest(".ios-tabbar-search-btn")) {
+      e.preventDefault();
+      e.stopPropagation();
+      window.dispatchEvent(new Event("sangeet:focus-top-search"));
+      return;
+    }
     if (isSearching && target?.closest(".ios-search-icon")) {
       e.preventDefault();
       submitSearch(searchQuery);
@@ -207,7 +231,12 @@ export function FloatingNav() {
             activeIndex={activeIndex}
             onChange={(index) => {
               const dest = TAB_ROUTES[index];
-              if (dest) router.push(dest.href);
+              if (!dest) return;
+              // Instant visual feedback (0ms) + non-blocking transition
+              setOptimisticIndex(index);
+              startTransition(() => {
+                router.push(dest.href);
+              });
             }}
             searchable
             searchPlaceholder="Search songs, artists..."

@@ -25,25 +25,34 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const origin = process.env.APP_URL || request.nextUrl.origin;
+  const origin = (process.env.APP_URL || request.nextUrl.origin).trim();
   const redirectUri = `${origin.replace(/\/$/, "")}/api/auth/google/callback`;
   const isAndroidApp =
     request.nextUrl.searchParams.get("app") === "android" ||
     /SangeetAndroid/i.test(request.headers.get("user-agent") ?? "");
+
+  const rawDesktopPort = Number(request.nextUrl.searchParams.get("desktopPort"));
+  const desktopPort =
+    Number.isInteger(rawDesktopPort) &&
+    rawDesktopPort >= 1024 &&
+    rawDesktopPort <= 65535
+      ? rawDesktopPort
+      : undefined;
 
   const returnTo = sanitizeReturnTo(
     request.nextUrl.searchParams.get("returnTo"),
     isAndroidApp ? "/home?google=success" : "/home"
   );
 
-  // Bind CSRF nonce in signed state token and HttpOnly cookie (encodes android vs web target)
+  // Bind CSRF nonce in signed state token and HttpOnly cookie (encodes android/desktop/web target)
   const { state, nonce } = createOAuthState({
     android: isAndroidApp,
+    desktopPort,
     returnTo
   });
 
   const params = new URLSearchParams({
-    client_id: process.env.GOOGLE_CLIENT_ID!,
+    client_id: (process.env.GOOGLE_CLIENT_ID || "").trim(),
     redirect_uri: redirectUri,
     response_type: "code",
     scope: "openid email profile",
