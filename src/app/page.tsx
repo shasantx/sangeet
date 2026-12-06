@@ -6,30 +6,29 @@ import { useRouter } from "next/navigation";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
-import { LiquidGlass } from "glasskit-liquid-glass";
+import { IOSGlass } from "@/components/ui/ios-glass";
 import {
-  Check,
-  Compass,
-  Download,
-  Github,
-  Globe,
-  HardDriveDownload,
-  Headphones,
-  Laptop,
-  Layers,
-  Mic2,
-  Moon,
-  Pause,
-  Play,
-  Radio,
-  Search,
-  ShieldCheck,
-  SlidersHorizontal,
-  Smartphone,
-  Sun,
-  Users,
-  Zap
-} from "lucide-react";
+  IconAdjustmentsHorizontal,
+  IconBolt,
+  IconBrandGithub,
+  IconCheck,
+  IconCompass,
+  IconDeviceDesktop,
+  IconDeviceMobile,
+  IconDownload,
+  IconHeadphones,
+  IconLayersIntersect,
+  IconMicrophone2,
+  IconMoon,
+  IconPlayerPauseFilled,
+  IconPlayerPlayFilled,
+  IconRadio,
+  IconSearch,
+  IconShieldCheck,
+  IconSun,
+  IconUsers,
+  IconWorld
+} from "@tabler/icons-react";
 import type { Track } from "@/types/music";
 import { useAuthStore } from "@/store/auth-store";
 import { usePlayerStore } from "@/store/player-store";
@@ -130,7 +129,7 @@ const SHOWCASE_FEATURES: ShowcaseItem[] = [
     title: "Windows Desktop",
     badge: "Rust • Tauri v2",
     description:
-      "A ~3 MB native Windows app with frameless curved window controls, three-panel layout, Spotlight search (Ctrl+K), and system tray playback.",
+      "A ~3 MB native Windows app with frameless curved window controls, three-panel layout, Spotlight search (Ctrl+K), Melo floating pet, and system tray playback.",
     mode: "windows"
   },
   {
@@ -352,6 +351,8 @@ export default function LandingPage() {
           }
         });
       });
+
+      return () => mm.revert();
     },
     { scope: rootRef }
   );
@@ -406,29 +407,22 @@ export default function LandingPage() {
           {/* Left: Brand Mark */}
           <Link href="/" className="inline-flex w-fit items-center gap-2.5">
             <SangeetLogo className="h-8 w-8" />
-            <span className="text-base font-semibold tracking-tight text-encore-text">
+            <span className="font-display text-base font-semibold tracking-tight text-encore-text">
               Sangeet
             </span>
           </Link>
 
-          {/* Center (Desktop md+): Compact Floating LiquidGlass Pill */}
+          {/* Center (Desktop md+): Compact Floating iOS Gaussian Blur Nav Pill */}
           <nav aria-label="Primary" className="hidden justify-center md:flex">
-            <LiquidGlass
-              radius={999}
-              bezelWidth={22}
-              refraction={1.0}
-              interactive
-              variant={isDark ? "dark" : "clear"}
-              className="sangeet-topbar-glass !w-auto"
-            >
+            <IOSGlass pill className="px-0.5">
               <div className="flex h-11 items-center gap-0.5 p-1 text-sm font-medium text-encore-subdued">
                 <a
                   href="#features"
                   className="group inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 transition-colors duration-150 hover:bg-encore-hover hover:text-encore-text"
                 >
-                  <SlidersHorizontal
+                  <IconAdjustmentsHorizontal
                     className="sangeet-nav-icon h-3.5 w-3.5 text-encore-muted group-hover:text-encore-accent"
-                    strokeWidth={1.8}
+                    stroke={1.8}
                   />
                   <span>Features</span>
                 </a>
@@ -436,9 +430,9 @@ export default function LandingPage() {
                   href="#bento"
                   className="group inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 transition-colors duration-150 hover:bg-encore-hover hover:text-encore-text"
                 >
-                  <Layers
+                  <IconLayersIntersect
                     className="sangeet-nav-icon h-3.5 w-3.5 text-encore-muted group-hover:text-encore-accent"
-                    strokeWidth={1.8}
+                    stroke={1.8}
                   />
                   <span>Overview</span>
                 </a>
@@ -446,9 +440,9 @@ export default function LandingPage() {
                   href="#trending"
                   className="group inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 transition-colors duration-150 hover:bg-encore-hover hover:text-encore-text"
                 >
-                  <Compass
+                  <IconCompass
                     className="sangeet-nav-icon sangeet-icon-spin h-3.5 w-3.5 text-encore-muted group-hover:text-encore-accent"
-                    strokeWidth={1.8}
+                    stroke={1.8}
                   />
                   <span>Discover</span>
                 </a>
@@ -456,9 +450,9 @@ export default function LandingPage() {
                   href="#apps"
                   className="group inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 transition-colors duration-150 hover:bg-encore-hover hover:text-encore-text"
                 >
-                  <Download
+                  <IconDownload
                     className="sangeet-nav-icon h-3.5 w-3.5 text-encore-muted group-hover:text-encore-accent"
-                    strokeWidth={1.8}
+                    stroke={1.8}
                   />
                   <span>Download</span>
                 </a>
@@ -468,14 +462,14 @@ export default function LandingPage() {
                   rel="noreferrer"
                   className="group inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 transition-colors duration-150 hover:bg-encore-hover hover:text-encore-text"
                 >
-                  <Github
+                  <IconBrandGithub
                     className="sangeet-nav-icon h-3.5 w-3.5 text-encore-muted group-hover:text-encore-accent"
-                    strokeWidth={1.8}
+                    stroke={1.8}
                   />
                   <span>GitHub</span>
                 </a>
               </div>
-            </LiquidGlass>
+            </IOSGlass>
           </nav>
 
           {/* Right: Theme Toggle, Sign In, Launch CTA */}
@@ -489,9 +483,9 @@ export default function LandingPage() {
               className="flex h-9 w-9 items-center justify-center rounded-full text-encore-accent transition-colors duration-150 hover:bg-encore-elevated/80"
             >
               {isDark ? (
-                <Sun className="h-4 w-4" strokeWidth={1.75} />
+                <IconSun className="h-4 w-4" stroke={1.75} />
               ) : (
-                <Moon className="h-4 w-4" strokeWidth={1.75} />
+                <IconMoon className="h-4 w-4" stroke={1.75} />
               )}
             </button>
 
@@ -516,7 +510,7 @@ export default function LandingPage() {
       {/* Band 1: Editorial Hero (Clean & Android-first responsive) */}
       <section className="zentra-aurora-mesh relative px-4 pb-12 pt-10 sm:px-6 sm:pb-24 sm:pt-20">
         <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center text-center">
-          <h1 className="hero-stagger text-[32px] font-bold leading-[1.06] tracking-[-0.035em] text-encore-text sm:text-[62px]">
+          <h1 className="hero-stagger font-display text-[32px] font-bold leading-[1.06] tracking-[-0.035em] text-encore-text sm:text-[62px]">
             Music without limits,
             <br />
             on every screen.
@@ -534,7 +528,7 @@ export default function LandingPage() {
               onClick={handleGuestStart}
               className="btn-cobalt inline-flex h-12 items-center justify-center gap-2 rounded-full px-7 text-sm font-semibold text-white"
             >
-              <Play className="h-4 w-4 fill-current" />
+              <IconPlayerPlayFilled className="h-4 w-4" />
               <span>Launch Sangeet free</span>
             </button>
 
@@ -542,9 +536,9 @@ export default function LandingPage() {
               href="#apps"
               className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-encore-hairline bg-encore-elevated px-7 text-sm font-medium text-encore-text transition-colors duration-150 hover:bg-encore-elevated-highlight active:scale-[0.98]"
             >
-              <Download
+              <IconDownload
                 className="h-4 w-4 text-encore-accent"
-                strokeWidth={1.75}
+                stroke={1.75}
               />
               <span>Download apps</span>
             </a>
@@ -555,9 +549,9 @@ export default function LandingPage() {
             onSubmit={handleSearch}
             className="hero-stagger mt-7 flex h-[52px] w-full max-w-md items-center gap-2 rounded-full border border-encore-hairline bg-encore-base pl-4 pr-2 transition-shadow duration-150 focus-within:ring-2 focus-within:ring-encore-accent/45"
           >
-            <Search
+            <IconSearch
               className="h-4 w-4 shrink-0 text-encore-muted"
-              strokeWidth={1.75}
+              stroke={1.75}
             />
             <input
               type="text"
@@ -734,31 +728,40 @@ export default function LandingPage() {
                     />
                   </div>
                 </div>
-                <div className="grid w-full max-w-xs grid-cols-1 gap-2.5 text-left sm:space-y-0">
+                <div className="grid w-full max-w-xs grid-cols-1 gap-2.5 text-left">
                   {[
                     {
-                      icon: Smartphone,
-                      label: "Static 120Hz bottom dock"
+                      icon: IconDeviceMobile,
+                      label: "Static 120Hz bottom dock",
+                      sub: "Instant tab switching with zero frame drops"
                     },
                     {
-                      icon: Zap,
-                      label: "Swipe up for Queue & double-tap ±5s"
+                      icon: IconBolt,
+                      label: "Swipe up for Queue & ±5s seek",
+                      sub: "Fluid YouTube-style gesture controls"
                     },
                     {
-                      icon: HardDriveDownload,
-                      label: "Native Media3 offline playback"
+                      icon: IconDownload,
+                      label: "Native Media3 offline playback",
+                      sub: "Gapless ExoPlayer caching on device"
                     },
                     {
-                      icon: Check,
-                      label: "Lock-screen & Bluetooth controls"
+                      icon: IconCheck,
+                      label: "Lock-screen & Bluetooth controls",
+                      sub: "Full media notification & metadata sync"
                     }
-                  ].map(({ icon: Icon, label }) => (
+                  ].map(({ icon: Icon, label, sub }) => (
                     <div
                       key={label}
-                      className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#181818] px-3.5 py-2.5 text-xs font-medium text-white"
+                      className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#181818] px-3.5 py-2.5"
                     >
-                      <Icon className="h-4 w-4 shrink-0 text-[#ff0000]" />
-                      <span>{label}</span>
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#ff0000]/15 text-[#ff0000]">
+                        <Icon className="h-4 w-4" stroke={1.85} />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-white">{label}</p>
+                        <p className="truncate text-[11px] text-white/55">{sub}</p>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -776,7 +779,7 @@ export default function LandingPage() {
               >
                 <div className="flex items-center justify-between text-xs text-white/55">
                   <span className="inline-flex items-center gap-2 font-medium text-white">
-                    <Mic2 className="h-4 w-4 text-[#ff0000]" />
+                    <IconMicrophone2 className="h-4 w-4 text-[#ff0000]" stroke={1.8} />
                     LRCLIB Synchronized Lyrics
                   </span>
                   <span className="rounded-full bg-white/[0.08] px-2.5 py-1 text-[11px]">
@@ -798,7 +801,7 @@ export default function LandingPage() {
 
                 <div className="flex items-center justify-between border-t border-white/10 pt-4 text-xs text-white/60">
                   <span className="inline-flex items-center gap-1.5">
-                    <Radio className="h-3.5 w-3.5 text-[#ff0000]" />
+                    <IconRadio className="h-3.5 w-3.5 text-[#ff0000]" stroke={1.8} />
                     Chained Song Radio active
                   </span>
                   <span>Export PNG Lyric Cards</span>
@@ -815,41 +818,84 @@ export default function LandingPage() {
                     : "pointer-events-none z-0 hidden translate-y-3 scale-[0.985] opacity-0 lg:grid"
                 )}
               >
-                  <div className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#181818] p-5">
+                  <div className="flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-[#181818] p-5">
                     <div>
-                      <SlidersHorizontal className="h-5 w-5 text-[#ff0000]" />
-                      <h4 className="mt-3 text-base font-semibold text-white">
-                        5-Band EQ & 8D Spatial
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#ff0000]/15 text-[#ff0000]">
+                          <IconAdjustmentsHorizontal className="h-5 w-5" stroke={1.8} />
+                        </span>
+                        <span className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 text-[10px] font-medium text-white/75">
+                          8D Spatial · Medium
+                        </span>
+                      </div>
+                      <h4 className="mt-3 font-display text-base font-semibold text-white">
+                        5-Band EQ &amp; 8D Spatial
                       </h4>
                       <p className="mt-1 text-xs leading-5 text-white/60">
-                        Real-time Web Audio & Android DSP effects with custom
+                        Real-time Web Audio &amp; Android DSP effects with custom
                         presets and 8D head-rotation speed.
                       </p>
                     </div>
-                    <div className="mt-6 flex items-end gap-2.5">
-                      {[45, 78, 62, 88, 54].map((h, i) => (
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {["Studio", "Bass Boost", "Vocal", "Flat"].map((preset, idx) => (
+                        <span
+                          key={preset}
+                          className={cn(
+                            "rounded-full border px-2.5 py-0.5 text-[10px] font-medium",
+                            idx === 0
+                              ? "border-[#ff0000]/45 bg-[#ff0000]/15 text-white"
+                              : "border-white/10 bg-white/[0.03] text-white/55"
+                          )}
+                        >
+                          {preset}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div className="flex items-end gap-2.5 rounded-xl border border-white/[0.06] bg-[#111114] p-3">
+                      {[
+                        { h: 52, db: "+2", hz: "60" },
+                        { h: 78, db: "+6", hz: "230" },
+                        { h: 60, db: "+3", hz: "910" },
+                        { h: 86, db: "+8", hz: "3.6k" },
+                        { h: 58, db: "+2", hz: "14k" }
+                      ].map((band) => (
                         <div
-                          key={i}
+                          key={band.hz}
                           className="flex flex-1 flex-col items-center gap-1.5"
                         >
-                          <div className="flex h-20 w-full items-end rounded-lg bg-white/[0.06] p-1">
+                          <span className="text-[10px] font-semibold tabular-nums text-[#ff453a]">
+                            {band.db}
+                          </span>
+                          <div className="relative flex h-20 w-2.5 items-end justify-center rounded-full bg-white/[0.08] p-0.5">
                             <div
-                              className="w-full rounded-md bg-[#ff0000]"
-                              style={{ height: `${h}%` }}
-                            />
+                              className="relative w-full rounded-full bg-[#ff0000]"
+                              style={{ height: `${band.h}%` }}
+                            >
+                              <span className="absolute -top-1 left-1/2 h-2.5 w-2.5 -translate-x-1/2 rounded-full border border-white/80 bg-white shadow" />
+                            </div>
                           </div>
-                          <span className="text-[10px] text-white/45">
-                            {["60", "230", "910", "3.6k", "14k"][i]}
+                          <span className="text-[10px] text-white/50">
+                            {band.hz}
                           </span>
                         </div>
                       ))}
                     </div>
                   </div>
 
-                  <div className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#181818] p-5">
+                  <div className="flex flex-col justify-between gap-4 rounded-2xl border border-white/10 bg-[#181818] p-5">
                     <div>
-                      <Users className="h-5 w-5 text-[#ff0000]" />
-                      <h4 className="mt-3 text-base font-semibold text-white">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#ff0000]/15 text-[#ff0000]">
+                          <IconUsers className="h-5 w-5" stroke={1.8} />
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#4caf50]/30 bg-[#4caf50]/10 px-2.5 py-0.5 text-[10px] font-medium text-[#4caf50]">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#4caf50]" />
+                          Live Sync
+                        </span>
+                      </div>
+                      <h4 className="mt-3 font-display text-base font-semibold text-white">
                         Zero-Delay Jam Rooms
                       </h4>
                       <p className="mt-1 text-xs leading-5 text-white/60">
@@ -857,18 +903,46 @@ export default function LandingPage() {
                         queue changes sync instantly across devices.
                       </p>
                     </div>
-                    <div className="mt-6 space-y-2 rounded-xl bg-[#0f0f0f] p-3 text-xs">
+
+                    <div className="space-y-2.5 rounded-xl border border-white/[0.06] bg-[#111114] p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center -space-x-1.5">
+                          {[
+                            { init: "S", bg: "bg-[#ff0000]" },
+                            { init: "A", bg: "bg-[#2196f3]" },
+                            { init: "R", bg: "bg-[#4caf50]" }
+                          ].map((member) => (
+                            <span
+                              key={member.init}
+                              className={cn(
+                                "flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-semibold text-white ring-2 ring-[#111114]",
+                                member.bg
+                              )}
+                            >
+                              {member.init}
+                            </span>
+                          ))}
+                        </div>
+                        <span className="text-[11px] font-medium text-white/65">
+                          Host controlling queue
+                        </span>
+                      </div>
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-white/10">
+                        <div className="h-full w-2/3 rounded-full bg-[#ff0000]" />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5 rounded-xl border border-white/[0.06] bg-[#0f0f0f] p-3 text-xs">
                       <div className="flex items-center justify-between text-white">
                         <span className="font-mono font-semibold">
                           ROOM • SNG-482
                         </span>
-                        <span className="inline-flex items-center gap-1 text-[#4caf50]">
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#4caf50]" />
-                          Live Sync
+                        <span className="text-[11px] text-white/55">
+                          0 ms drift
                         </span>
                       </div>
                       <p className="text-[11px] text-white/55">
-                        3 listeners connected • 120ms drift correction
+                        3 listeners connected • Real-time room sync
                       </p>
                     </div>
                   </div>
@@ -896,12 +970,12 @@ export default function LandingPage() {
             {/* Left Tall Bento Card: Cropped Android Phone with Scroll Parallax */}
             <div className="reveal-up relative flex flex-col justify-between overflow-hidden rounded-[26px] border border-encore-hairline bg-encore-elevated p-6 sm:p-8 lg:col-span-5 lg:row-span-2">
               <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-encore-accent/15 px-3 py-1 text-xs font-semibold text-encore-accent">
-                  <Smartphone className="h-3.5 w-3.5" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-encore-accent/25 bg-encore-accent/10 px-3 py-1 text-xs font-semibold text-encore-accent">
+                  <IconDeviceMobile className="h-3.5 w-3.5" stroke={1.8} />
                   Android App
                 </span>
-                <h3 className="mt-4 text-2xl font-semibold tracking-[-0.02em] text-encore-text">
-                  Pocket-sized Liquid Glass
+                <h3 className="mt-4 font-display text-2xl font-semibold tracking-[-0.02em] text-encore-text">
+                  Pocket-sized 120Hz Studio
                 </h3>
                 <p className="mt-2 text-sm leading-6 text-encore-subdued">
                   Built with Media3 ExoPlayer for uninterrupted background
@@ -931,27 +1005,27 @@ export default function LandingPage() {
                   pre-fetched next-track streams.
                 </p>
 
-                <div className="mt-7 grid grid-cols-3 gap-4 border-t border-encore-hairline pt-6">
-                  <div>
+                <div className="mt-7 grid grid-cols-3 gap-3 border-t border-encore-hairline pt-6 sm:gap-4">
+                  <div className="min-w-0">
                     <p className="flex items-center gap-1.5 text-xs text-encore-subdued">
-                      <span>Windows binary</span>
-                      <span className="h-1.5 w-1.5 rounded-full bg-encore-accent" />
+                      <span className="truncate">Windows binary</span>
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-encore-accent" />
                     </p>
-                    <p className="mt-1 text-2xl font-semibold tabular-nums text-encore-text sm:text-3xl">
+                    <p className="mt-1 whitespace-nowrap font-display text-xl font-semibold tabular-nums text-encore-text sm:text-2xl">
                       {winMeta?.available && winMeta.sizeBytes
                         ? `${(winMeta.sizeBytes / (1024 * 1024)).toFixed(1)} MB`
                         : "~3 MB"}
                     </p>
                   </div>
-                  <div>
-                    <p className="text-xs text-encore-subdued">Jam sync</p>
-                    <p className="mt-1 text-2xl font-semibold tabular-nums text-encore-text sm:text-3xl">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs text-encore-subdued">Jam sync</p>
+                    <p className="mt-1 whitespace-nowrap font-display text-xl font-semibold tabular-nums text-encore-text sm:text-2xl">
                       0 ms
                     </p>
                   </div>
-                  <div>
-                    <p className="text-xs text-encore-subdued">Audio DSP</p>
-                    <p className="mt-1 text-2xl font-semibold tabular-nums text-encore-text sm:text-3xl">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs text-encore-subdued">Audio DSP</p>
+                    <p className="mt-1 whitespace-nowrap font-display text-xl font-semibold tabular-nums text-encore-text sm:text-2xl">
                       5-Band + 8D
                     </p>
                   </div>
@@ -961,7 +1035,7 @@ export default function LandingPage() {
               {/* Clean Minimal Waveform Curve Accent */}
               <div className="mt-6 flex items-center justify-between rounded-2xl border border-encore-hairline bg-encore-base px-4 py-3 text-xs text-encore-subdued">
                 <span className="inline-flex items-center gap-2 font-medium text-encore-text">
-                  <Headphones className="h-4 w-4 text-encore-accent" />
+                  <IconHeadphones className="h-4 w-4 text-encore-accent" stroke={1.8} />
                   AAC • MP3 • FLAC • WAV supported
                 </span>
                 <span className="font-mono text-[11px] text-encore-accent">
@@ -972,9 +1046,9 @@ export default function LandingPage() {
 
             {/* Right Bottom Left Card: Offline Vault */}
             <div className="reveal-up rounded-[26px] border border-encore-hairline bg-encore-elevated p-6 sm:col-span-1 lg:col-span-4">
-              <HardDriveDownload
+              <IconDownload
                 className="h-5 w-5 text-encore-accent"
-                strokeWidth={1.75}
+                stroke={1.75}
               />
               <h3 className="mt-4 text-lg font-semibold text-encore-text">
                 Offline-first vault
@@ -987,9 +1061,9 @@ export default function LandingPage() {
 
             {/* Right Bottom Right Card: Privacy & Zero Ads */}
             <div className="reveal-up rounded-[26px] border border-encore-hairline bg-encore-elevated p-6 sm:col-span-1 lg:col-span-3">
-              <ShieldCheck
+              <IconShieldCheck
                 className="h-5 w-5 text-encore-accent"
-                strokeWidth={1.75}
+                stroke={1.75}
               />
               <h3 className="mt-4 text-lg font-semibold text-encore-text">
                 Zero ads. Ever.
@@ -1056,9 +1130,9 @@ export default function LandingPage() {
                         )}
                       >
                         {active && isPlaying ? (
-                          <Pause className="h-4 w-4 fill-current" />
+                          <IconPlayerPauseFilled className="h-4 w-4" />
                         ) : (
-                          <Play className="h-4 w-4 translate-x-0.5 fill-current" />
+                          <IconPlayerPlayFilled className="h-4 w-4 translate-x-0.5" />
                         )}
                       </span>
                     </div>
@@ -1115,9 +1189,9 @@ export default function LandingPage() {
                         )}
                       >
                         {active && isPlaying ? (
-                          <Pause className="h-4 w-4 fill-current" />
+                          <IconPlayerPauseFilled className="h-4 w-4" />
                         ) : (
-                          <Play className="h-4 w-4 translate-x-0.5 fill-current" />
+                          <IconPlayerPlayFilled className="h-4 w-4 translate-x-0.5" />
                         )}
                       </span>
                     </div>
@@ -1162,9 +1236,9 @@ export default function LandingPage() {
             {/* Card 1: Web Studio */}
             <div className="reveal-up flex flex-col overflow-hidden rounded-2xl border border-encore-hairline bg-encore-base transition-transform duration-200 hover:-translate-y-0.5">
               <div className="bg-encore-elevated px-6 pb-11 pt-8 text-center">
-                <Globe
+                <IconWorld
                   className="mx-auto h-5 w-5 text-encore-accent"
-                  strokeWidth={1.7}
+                  stroke={1.75}
                 />
                 <p className="mt-3 text-xs font-medium text-encore-subdued">
                   Browser
@@ -1194,9 +1268,9 @@ export default function LandingPage() {
             {/* Card 2: Android App */}
             <div className="reveal-up flex flex-col overflow-hidden rounded-2xl border border-encore-hairline bg-encore-base transition-transform duration-200 hover:-translate-y-0.5">
               <div className="bg-encore-elevated px-6 pb-11 pt-8 text-center">
-                <Smartphone
+                <IconDeviceMobile
                   className="mx-auto h-5 w-5 text-encore-accent"
-                  strokeWidth={1.7}
+                  stroke={1.75}
                 />
                 <p className="mt-3 text-xs font-medium text-encore-subdued">
                   Native Media3 ExoPlayer
@@ -1216,7 +1290,7 @@ export default function LandingPage() {
                   download="sangeet-android.apk"
                   className="btn-cobalt inline-flex h-10 items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold text-white"
                 >
-                  <Download className="h-4 w-4" strokeWidth={1.8} />
+                  <IconDownload className="h-4 w-4" stroke={1.8} />
                   Download APK
                 </a>
                 <p className="mt-5 text-xs leading-6 text-encore-subdued">
@@ -1229,9 +1303,9 @@ export default function LandingPage() {
             {/* Card 3: Windows Desktop in Rust */}
             <div className="reveal-up flex flex-col overflow-hidden rounded-2xl border border-encore-hairline bg-encore-base transition-transform duration-200 hover:-translate-y-0.5">
               <div className="bg-encore-elevated px-6 pb-11 pt-8 text-center">
-                <Laptop
+                <IconDeviceDesktop
                   className="mx-auto h-5 w-5 text-encore-accent"
-                  strokeWidth={1.7}
+                  stroke={1.75}
                 />
                 <p className="mt-3 text-xs font-medium text-encore-subdued">
                   Built in Rust • Tauri v2
@@ -1251,12 +1325,12 @@ export default function LandingPage() {
                   download="Sangeet.exe"
                   className="btn-cobalt inline-flex h-10 items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold text-white"
                 >
-                  <Download className="h-4 w-4" strokeWidth={1.8} />
+                  <IconDownload className="h-4 w-4" stroke={1.8} />
                   Download .exe
                 </a>
                 <p className="mt-5 text-xs leading-6 text-encore-subdued">
-                  Compiled in Rust with native WebView2, ~3 MB footprint, system
-                  tray playback controls, and single-instance windowing.
+                  Compiled in Rust with native WebView2, ~3 MB footprint, Melo
+                  desktop pet, system tray controls, and single-instance windowing.
                 </p>
               </div>
             </div>

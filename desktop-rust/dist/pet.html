@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#00000000" />
+    <title>Sangeet Pet</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: transparent; color: #f7f7f8; font-family: "Segoe UI", system-ui, sans-serif; }
+      body { padding: 4px; }
+      #pet { position: relative; width: 264px; height: 202px; display: grid; place-items: center; overflow: hidden; border: 1px solid transparent; border-radius: 28px; user-select: none; -webkit-user-select: none; cursor: grab; transition: background 180ms ease,border-color 180ms ease,box-shadow 180ms ease; }
+      #pet:active { cursor: grabbing; }
+      button { cursor: pointer; }
+      #pet:hover { border-color: rgba(255,255,255,.14); background: radial-gradient(ellipse at 50% 34%,rgba(26,26,29,.97),rgba(13,13,15,.9) 72%); box-shadow: inset 0 1px rgba(255,255,255,.08),0 14px 36px rgba(0,0,0,.24); }
+      #sprite { width: 112px; height: 112px; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 8px 18px rgba(0,0,0,.5)); animation: bob 2.6s steps(2,end) infinite; pointer-events: none; transition: transform 200ms cubic-bezier(.2,.8,.2,1); }
+      #pet:hover #sprite { transform: translateY(-20px) scale(.94); }
+      #pet.playing #sprite { animation-duration: 1.25s; }
+      #close { position: absolute; z-index: 3; top: 9px; right: 9px; display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid rgba(255,255,255,.12); border-radius: 50%; background: rgba(255,255,255,.06); color: #ccc; opacity: 0; transition: opacity 150ms ease,background 150ms ease; }
+      #pet:hover #close,#close:focus-visible { opacity: 1; }
+      #close:hover { background: #e22; color: #fff; }
+      #panel { position: absolute; z-index: 2; right: 11px; bottom: 10px; left: 11px; padding: 9px 10px 7px; border: 1px solid rgba(255,255,255,.1); border-radius: 17px; background: rgba(14,14,16,.95); box-shadow: inset 0 1px rgba(255,255,255,.05),0 8px 24px rgba(0,0,0,.28); opacity: 0; pointer-events: none; transform: translateY(8px) scale(.98); transition: opacity 170ms ease,transform 190ms cubic-bezier(.2,.8,.2,1); }
+      #pet:hover #panel,#pet:focus-within #panel { opacity: 1; pointer-events: auto; transform: none; }
+      .eyebrow { color: #ff453a; font: 700 9px ui-monospace,monospace; letter-spacing: .12em; }
+      #title,#artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #title { margin-top: 3px; font-size: 12px; font-weight: 600; }
+      #artist { margin-top: 1px; color: #aaaab0; font-size: 10px; }
+      #controls { display: flex; justify-content: center; gap: 8px; margin-top: 7px; }
+      #controls button { display: grid; width: 34px; height: 30px; place-items: center; border: 1px solid rgba(255,255,255,.14); border-radius: 10px; background: rgba(255,255,255,.045); color: #eee; transition: transform 130ms ease,background 130ms ease; }
+      #controls button:hover { transform: translateY(-1px); background: rgba(255,255,255,.12); }
+      #controls #play { border-color: #ff2a20; background: #f21c13; }
+      #hint { margin-top: 6px; color: #929298; text-align: center; font: 8px ui-monospace,monospace; letter-spacing: 0; }
+      @keyframes bob { 0%,100% { transform: translateY(1px); } 50% { transform: translateY(-4px); } }
+      @media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation: none!important; transition-duration: 0ms!important; } }
+    </style>
+  </head>
+  <body>
+    <main id="pet">
+      <img id="sprite" src="brand/sangeet-pet.png" alt="Sangeet pixel pet" draggable="false" />
+      <button id="close" type="button" title="Hide pet" aria-label="Close floating pet">×</button>
+      <section id="panel" aria-label="Music shortcuts">
+        <div class="eyebrow">MELO · SANGEET</div>
+        <div id="title">Ready when you are</div>
+        <div id="artist">Your desktop music buddy</div>
+        <div id="controls">
+          <button type="button" data-action="previous" title="Previous track · ←" aria-label="Previous track">←</button>
+          <button id="play" type="button" data-action="play_pause" title="Play or pause · Space" aria-label="Play or pause">▶</button>
+          <button type="button" data-action="next" title="Next track · →" aria-label="Next track">→</button>
+        </div>
+        <div id="hint">Drag to move · Alt+arrows reposition · ← previous · Space play/pause · → next</div>
+      </section>
+    </main>
+    <script>
+      (() => {
+        const pet = document.getElementById('pet');
+        const title = document.getElementById('title');
+        const artist = document.getElementById('artist');
+        const play = document.getElementById('play');
+        const bridge = window.SangeetDesktop;
+        let state = { title: '', artist: '', hasTrack: false, isPlaying: false };
+        const render = (next) => {
+          state = next || state;
+          title.textContent = state.hasTrack ? state.title : 'Ready when you are';
+          artist.textContent = state.hasTrack ? state.artist : 'Your desktop music buddy';
+          play.textContent = state.isPlaying ? 'Ⅱ' : '▶';
+          play.setAttribute('aria-label', state.isPlaying ? 'Pause music' : 'Play music');
+          pet.classList.toggle('playing', Boolean(state.isPlaying));
+        };
+        window.__sangeetDesktopPetState = render;
+        bridge?.getDesktopPetState?.().then(render).catch(() => {});
+        const control = (action) => bridge?.desktopPetControl?.(action).catch(() => {});
+        document.getElementById('controls').addEventListener('click', (event) => {
+          const button = event.target.closest('[data-action]');
+          if (button) control(button.dataset.action);
+        });
+        document.getElementById('close').addEventListener('click', () => bridge?.closeDesktopPet?.());
+        pet.addEventListener('mousedown', (event) => {
+          if (event.button === 0 && !event.target.closest('button')) bridge?.startDragging?.();
+        });
+        window.addEventListener('keydown', (event) => {
+          if (event.ctrlKey || event.metaKey) return;
+          if (event.target instanceof Element && event.target.closest('button,input,textarea,[contenteditable="true"]')) return;
+          if (event.altKey && event.key.startsWith('Arrow')) {
+            event.preventDefault();
+            const amount = event.shiftKey ? 64 : 20;
+            const [dx, dy] = event.key === 'ArrowLeft' ? [-amount, 0] : event.key === 'ArrowRight' ? [amount, 0] : event.key === 'ArrowUp' ? [0, -amount] : [0, amount];
+            bridge?.moveDesktopPet?.(dx, dy);
+            return;
+          }
+          if (event.code === 'Space') { event.preventDefault(); control('play_pause'); }
+          else if (event.key === 'ArrowLeft') { event.preventDefault(); control('previous'); }
+          else if (event.key === 'ArrowRight') { event.preventDefault(); control('next'); }
+        });
+      })();
+    </script>
+  </body>
+</html>

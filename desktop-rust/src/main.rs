@@ -4,14 +4,18 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     window::Color,
-    LogicalSize, Manager, Theme, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+    LogicalSize, Manager, PhysicalPosition, Theme, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 
 static MINI_MODE: AtomicBool = AtomicBool::new(false);
+static REMOTE_APP_AVAILABLE: AtomicBool = AtomicBool::new(false);
+static DESKTOP_PET_URL: OnceLock<String> = OnceLock::new();
+static DESKTOP_PET_STATE: OnceLock<Mutex<DesktopPetState>> = OnceLock::new();
 
 const PROD_APP_URL: &str = "https://sangeet.shasant.xyz/home";
 const DEV_APP_URL: &str = "http://localhost:3000/home";
@@ -21,6 +25,15 @@ const MAX_SCANNED_TRACKS: usize = 1500;
 const DESKTOP_BRIDGE_INIT_SCRIPT: &str = r#"
 (function() {
   if (window.SangeetDesktop) return;
+  document.documentElement.dataset.platform = 'windows';
+  document.addEventListener('keydown', (event) => {
+    const key = String(event.key || '').toLowerCase();
+    if (key === 'f5' || ((event.ctrlKey || event.metaKey) && key === 'r')) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
+  document.addEventListener('contextmenu', (event) => event.preventDefault(), true);
   const invoke = (cmd, args, options) => {
     const fn = (window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke)
       || (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke);
@@ -51,7 +64,13 @@ const DESKTOP_BRIDGE_INIT_SCRIPT: &str = r#"
     minimizeWindow: () => invokeWithFallback('window_minimize', {}, 'plugin:window|minimize', {}),
     toggleMaximizeWindow: () => invokeWithFallback('window_toggle_maximize', {}, 'plugin:window|toggle_maximize', {}),
     closeWindow: () => invokeWithFallback('window_close', {}, 'plugin:window|hide', {}),
-    startDragging: () => invokeWithFallback('window_start_dragging', {}, 'plugin:window|start_dragging', {})
+    startDragging: () => invokeWithFallback('window_start_dragging', {}, 'plugin:window|start_dragging', {}),
+    moveDesktopPet: (dx, dy) => invoke('move_desktop_pet', { dx, dy }),
+    openDesktopPet: () => invoke('open_desktop_pet'),
+    closeDesktopPet: () => invoke('close_desktop_pet'),
+    setDesktopPetState: (state) => invoke('desktop_pet_set_state', { state }),
+    getDesktopPetState: () => invoke('desktop_pet_get_state'),
+    desktopPetControl: (action) => invoke('desktop_pet_control', { action })
   };
 
   // Native frameless window drag + double-click maximize on [data-tauri-drag-region]
@@ -101,6 +120,19 @@ struct DownloadResult {
     path: Option<String>,
     size_bytes: Option<u64>,
     error: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopPetState {
+    title: String,
+    artist: String,
+    has_track: bool,
+    is_playing: bool,
+}
+
+fn desktop_pet_state() -> &'static Mutex<DesktopPetState> {
+    DESKTOP_PET_STATE.get_or_init(|| Mutex::new(DesktopPetState::default()))
 }
 
 fn is_audio_extension(path: &Path) -> bool {
@@ -255,31 +287,60 @@ fn download_audio_track(payload: DownloadPayload) -> DownloadResult {
     } else {
         sanitized.trim().to_string()
     };
-    let dest = target_dir.join(filename);
+    let dest = target_dir.join(&filename);
+    let tmp_dest = target_dir.join(format!("{filename}.part"));
 
-    let status = std::process::Command::new("curl")
-        .args([
-            "-fsSL",
-            "--retry",
-            "2",
-            "--connect-timeout",
-            "10",
-            "-o",
-            dest.to_string_lossy().as_ref(),
-            &payload.url,
-        ])
-        .status();
+    let mut cmd = std::process::Command::new("curl");
+    cmd.args([
+        "-fsSL",
+        "--retry",
+        "2",
+        "--max-time",
+        "120",
+        "--connect-timeout",
+        "12",
+        "-A",
+        "Sangeet-Desktop/3.0",
+        "-o",
+        tmp_dest.to_string_lossy().as_ref(),
+        &payload.url,
+    ]);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+
+    let status = cmd.status();
 
     match status {
         Ok(exit) if exit.success() => {
-            let size = fs::metadata(&dest).map(|m| m.len()).unwrap_or(0);
-            if size == 0 {
-                let _ = fs::remove_file(&dest);
+            let size = fs::metadata(&tmp_dest).map(|m| m.len()).unwrap_or(0);
+            let is_html = fs::read(&tmp_dest)
+                .map(|bytes| {
+                    let prefix: Vec<u8> = bytes.iter().take(64).copied().collect();
+                    let head = String::from_utf8_lossy(&prefix).to_ascii_lowercase();
+                    let trimmed = head.trim_start();
+                    trimmed.starts_with("<!doctype") || trimmed.starts_with("<html")
+                })
+                .unwrap_or(false);
+            if size < 1024 || is_html {
+                let _ = fs::remove_file(&tmp_dest);
                 return DownloadResult {
                     ok: false,
                     path: None,
                     size_bytes: None,
-                    error: Some("Downloaded file was empty.".to_string()),
+                    error: Some("Downloaded audio response was invalid or empty.".to_string()),
+                };
+            }
+            if let Err(err) = fs::rename(&tmp_dest, &dest) {
+                let _ = fs::remove_file(&tmp_dest);
+                return DownloadResult {
+                    ok: false,
+                    path: None,
+                    size_bytes: None,
+                    error: Some(format!("Could not finalize downloaded file: {err}")),
                 };
             }
             DownloadResult {
@@ -290,7 +351,7 @@ fn download_audio_track(payload: DownloadPayload) -> DownloadResult {
             }
         }
         _ => {
-            let _ = fs::remove_file(&dest);
+            let _ = fs::remove_file(&tmp_dest);
             DownloadResult {
                 ok: false,
                 path: None,
@@ -431,6 +492,134 @@ fn window_close(window: tauri::WebviewWindow) {
 #[tauri::command]
 fn window_start_dragging(window: tauri::WebviewWindow) {
     let _ = window.start_dragging();
+}
+
+#[tauri::command]
+async fn open_desktop_pet(app: tauri::AppHandle) -> Result<(), String> {
+    if let Some(window) = app.get_webview_window("desktop-pet") {
+        let _ = window.show();
+        let _ = window.set_focus();
+        return Ok(());
+    }
+
+    let url = DESKTOP_PET_URL
+        .get()
+        .and_then(|value| value.parse::<tauri::Url>().ok());
+    let source = if REMOTE_APP_AVAILABLE.load(Ordering::Relaxed) {
+        url.map(WebviewUrl::External)
+            .unwrap_or_else(|| WebviewUrl::App("pet.html".into()))
+    } else {
+        WebviewUrl::App("pet.html".into())
+    };
+    let pet = WebviewWindowBuilder::new(&app, "desktop-pet", source)
+        .title("Sangeet Pet")
+        .decorations(false)
+        .transparent(true)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .shadow(false)
+        .inner_size(272.0, 210.0)
+        .background_color(Color(0, 0, 0, 0))
+        .initialization_script(DESKTOP_BRIDGE_INIT_SCRIPT)
+        .on_navigation(|url| {
+            if let Some(host) = url.host_str() {
+                if is_allowed_webview_host(host) {
+                    return true;
+                }
+            }
+            false
+        })
+        .build()
+        .map_err(|error| error.to_string())?;
+
+    // Put the companion on the desktop edge so it reads as an independent window.
+    if let Ok(Some(monitor)) = pet.current_monitor() {
+        let scale = pet.scale_factor().unwrap_or(1.0);
+        let pet_width = (272.0 * scale).round() as i32;
+        let margin = (24.0 * scale).round() as i32;
+        let monitor_position = monitor.position();
+        let monitor_size = monitor.size();
+        let x = (monitor_position.x + monitor_size.width as i32 - pet_width - margin)
+            .max(monitor_position.x + margin);
+        let y = monitor_position.y + margin;
+        let _ = pet.set_position(PhysicalPosition::new(x, y));
+    }
+
+    let close_handle = pet.clone();
+    let app_handle = app.clone();
+    pet.on_window_event(move |event| {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            let _ = close_handle.hide();
+            notify_main_pet_docked(&app_handle);
+        }
+    });
+
+    let state = desktop_pet_state().lock().map(|state| state.clone()).unwrap_or_default();
+    if let Ok(payload) = serde_json::to_string(&state) {
+        let _ = pet.eval(&format!("window.__sangeetDesktopPetState?.({payload});"));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn close_desktop_pet(app: tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("desktop-pet") {
+        let _ = window.hide();
+    }
+    notify_main_pet_docked(&app);
+}
+
+#[tauri::command]
+fn move_desktop_pet(window: tauri::WebviewWindow, dx: i32, dy: i32) -> Result<(), String> {
+    let position = window.outer_position().map_err(|error| error.to_string())?;
+    window
+        .set_position(PhysicalPosition::new(position.x + dx, position.y + dy))
+        .map_err(|error| error.to_string())
+}
+
+fn notify_main_pet_docked(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.eval(
+            "window.dispatchEvent(new Event('sangeet:desktop-pet-docked'));",
+        );
+    }
+}
+
+#[tauri::command]
+fn desktop_pet_get_state() -> DesktopPetState {
+    desktop_pet_state().lock().map(|state| state.clone()).unwrap_or_default()
+}
+
+#[tauri::command]
+fn desktop_pet_set_state(app: tauri::AppHandle, state: DesktopPetState) {
+    if let Ok(mut current) = desktop_pet_state().lock() {
+        *current = state.clone();
+    }
+    let Some(window) = app.get_webview_window("desktop-pet") else {
+        return;
+    };
+    if let Ok(payload) = serde_json::to_string(&state) {
+        let _ = window.eval(&format!("window.__sangeetDesktopPetState?.({payload});"));
+    }
+}
+
+#[tauri::command]
+fn desktop_pet_control(app: tauri::AppHandle, action: String) {
+    match action.as_str() {
+        "play_pause" | "previous" | "next" => {
+            if let Some(window) = app.get_webview_window("main") {
+                if let Ok(payload) = serde_json::to_string(&action) {
+                    let _ = window.eval(&format!(
+                        "window.dispatchEvent(new CustomEvent('sangeet:desktop-pet-control', {{detail:{payload}}}));"
+                    ));
+                }
+            }
+        }
+        "open_app" => show_main_window(&app),
+        _ => {}
+    }
 }
 
 #[tauri::command]
@@ -685,12 +874,23 @@ fn main() {
             window_toggle_maximize,
             window_close,
             window_start_dragging,
+            move_desktop_pet,
+            open_desktop_pet,
+            close_desktop_pet,
+            desktop_pet_get_state,
+            desktop_pet_set_state,
+            desktop_pet_control,
             open_downloads_folder,
             reconnect_online,
             start_google_login
         ])
         .setup(move |app| {
-            let initial_url = if is_app_url_reachable(&app_url) {
+            let remote_app_available = is_app_url_reachable(&app_url);
+            REMOTE_APP_AVAILABLE.store(remote_app_available, Ordering::Relaxed);
+            let mut pet_url = app_url.clone();
+            pet_url.set_path("/pet");
+            let _ = DESKTOP_PET_URL.set(pet_url.to_string());
+            let initial_url = if remote_app_available {
                 WebviewUrl::External(app_url.clone())
             } else {
                 WebviewUrl::App("index.html".into())
