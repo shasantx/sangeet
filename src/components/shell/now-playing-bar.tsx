@@ -295,7 +295,7 @@ export function NowPlayingBar() {
         <div
           aria-hidden={hideMobileMiniPlayer}
           className={cn(
-            "pointer-events-none fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-30 flex justify-center pl-[max(14px,env(safe-area-inset-left))] pr-[max(14px,env(safe-area-inset-right))] transition-[transform,opacity] duration-200 md:hidden",
+            "pointer-events-none fixed inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom))] z-30 flex justify-center pl-[max(12px,env(safe-area-inset-left))] pr-[max(12px,env(safe-area-inset-right))] transition-[transform,opacity] duration-200 md:hidden",
             hideMobileMiniPlayer
               ? "translate-y-4 opacity-0"
               : "translate-y-0 opacity-100"
@@ -303,7 +303,7 @@ export function NowPlayingBar() {
         >
           <div
             className={cn(
-              "relative flex h-[62px] w-full max-w-[420px] items-center gap-1 overflow-hidden rounded-[22px] border border-encore-hairline bg-encore-elevated/95 px-2 backdrop-blur-md",
+              "relative flex h-[54px] w-full max-w-[390px] items-center gap-1 overflow-hidden rounded-[18px] border border-encore-hairline bg-encore-elevated/95 px-2 backdrop-blur-md",
               hideMobileMiniPlayer ? "pointer-events-none" : "pointer-events-auto"
             )}
           >
@@ -313,19 +313,19 @@ export function NowPlayingBar() {
                 window.dispatchEvent(new Event("sangeet:open-mobile-player"))
               }
               aria-label={`Open full player for ${currentTrack.title}`}
-              className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2.5 pl-0.5 text-left"
+              className="flex min-h-[40px] min-w-0 flex-1 items-center gap-2 pl-0.5 text-left"
             >
               <TrackArtwork
                 src={currentTrack.thumbnail}
                 trackId={currentTrack.id}
                 alt={currentTrack.title}
-                className="h-11 w-11 shrink-0 rounded-[12px]"
+                className="h-9 w-9 shrink-0 rounded-[10px]"
               />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-encore-text">
+                <p className="truncate text-[13px] font-semibold leading-tight text-encore-text">
                   {currentTrack.title}
                 </p>
-                <p className="truncate text-xs text-encore-subdued">
+                <p className="truncate text-[11px] leading-tight text-encore-subdued">
                   {currentTrack.artist}
                 </p>
               </div>
@@ -335,7 +335,7 @@ export function NowPlayingBar() {
               href="/lyrics"
               aria-label="Open synced lyrics"
               title="Synced lyrics"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-encore-subdued transition-colors hover:text-encore-accent active:scale-90"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-encore-subdued transition-colors hover:text-encore-accent active:scale-90"
             >
               <Mic2 className="h-4 w-4" strokeWidth={1.7} />
             </Link>
@@ -344,7 +344,7 @@ export function NowPlayingBar() {
               type="button"
               onClick={() => toggleLike(currentTrack)}
               aria-label={isLiked ? "Unlike" : "Like"}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-encore-subdued active:scale-90"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-encore-subdued active:scale-90"
             >
               <Heart
                 className={cn(
@@ -359,7 +359,7 @@ export function NowPlayingBar() {
               type="button"
               onClick={togglePlay}
               aria-label={isPlaying ? "Pause" : "Play"}
-              className="btn-cobalt flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white active:scale-90"
+              className="btn-cobalt flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white active:scale-90"
             >
               {isBuffering ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

@@ -13,6 +13,7 @@ import { AppDownloadModal } from "@/components/shell/app-download-modal";
 import { DownloadProgressTray } from "@/components/shell/download-progress-tray";
 import { CreatePlaylistModal } from "@/components/music/create-playlist-modal";
 import { PlaybackEngine } from "@/components/player/playback-engine";
+import { DesktopPet } from "@/components/player/desktop-pet";
 import { ListeningTracker } from "@/components/player/listening-tracker";
 import { AccountSyncBridge } from "@/components/shell/account-sync-bridge";
 import { CommandPalette } from "@/components/shell/command-palette";
@@ -26,7 +27,7 @@ import { useUIStore } from "@/store/ui-store";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 
-const STANDALONE_ROUTES = new Set(["/", "/auth"]);
+const STANDALONE_ROUTES = new Set(["/", "/auth", "/pet"]);
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -49,6 +50,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   const isStandalone = STANDALONE_ROUTES.has(pathname);
+  const isPetWindow = pathname === "/pet";
 
   return (
     <>
@@ -86,7 +88,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <main
               className={cn(
                 "relative h-full min-w-0 flex-1 overflow-y-auto overscroll-contain bg-encore-base/70 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] sm:rounded-panel md:pb-8",
-                hydrated && hasTrack ? "pb-44" : "pb-28"
+                hydrated && hasTrack ? "pb-36" : "pb-24"
               )}
             >
               <div className="relative z-10 min-h-full pt-1">
@@ -138,13 +140,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <MobileNowPlayingSheet />
           <FullscreenPlayer />
           <ShortcutsModal />
+          <DesktopPet panelOpen={Boolean(rightTab)} />
           <PWARegister />
           <Toaster />
         </div>
       )}
 
       {/* Mounted ONCE globally so navigating / -> /home NEVER destroys or stops playback */}
-      <PlaybackEngine />
+      {!isPetWindow && <PlaybackEngine />}
       <ListeningTracker />
       <AccountSyncBridge />
     </>

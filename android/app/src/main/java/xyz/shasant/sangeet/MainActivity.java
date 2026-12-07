@@ -80,6 +80,7 @@ import java.util.regex.Pattern;
 
 public final class MainActivity extends AppCompatActivity {
     private static final String START_URL = "https://sangeet.shasant.xyz/home";
+    private static final String OFFLINE_APP_URL = "https://sangeet.shasant.xyz/offline";
     private static final int REQ_AUDIO_PERMISSION = 103;
     private static final int MAX_SCAN_TRACKS = 1500;
     private static final int MAX_OFFLINE_AUDIO_BYTES = 40 * 1024 * 1024;
@@ -111,6 +112,7 @@ public final class MainActivity extends AppCompatActivity {
     private ValueCallback<Uri[]> fileUploadCallback;
     private ActivityResultLauncher<Intent> filePickerLauncher;
     private boolean wasAudioPermissionGranted = false;
+    private boolean triedCachedOffline = false;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -267,6 +269,12 @@ public final class MainActivity extends AppCompatActivity {
                 super.onReceivedError(view, request, error);
                 if (request != null && request.isForMainFrame()) {
                     String currentUrl = view.getUrl();
+                    if (!triedCachedOffline) {
+                        triedCachedOffline = true;
+                        view.getSettings().setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
+                        view.loadUrl(OFFLINE_APP_URL);
+                        return;
+                    }
                     if (currentUrl == null || !currentUrl.startsWith("file:///android_asset/offline.html")) {
                         view.loadUrl("file:///android_asset/offline.html");
                     }
@@ -371,7 +379,28 @@ public final class MainActivity extends AppCompatActivity {
         });
 
         if (!handleAuthDeepLink(getIntent())) {
-            webView.loadUrl(START_URL);
+            if (isDeviceOnline()) {
+                webView.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
+                webView.loadUrl(START_URL);
+            } else {
+                triedCachedOffline = true;
+                webView.getSettings().setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
+                webView.loadUrl(OFFLINE_APP_URL);
+            }
+        }
+    }
+
+    private boolean isDeviceOnline() {
+        try {
+            android.net.ConnectivityManager cm =
+                    (android.net.ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return true;
+            android.net.Network active = cm.getActiveNetwork();
+            if (active == null) return false;
+            android.net.NetworkCapabilities caps = cm.getNetworkCapabilities(active);
+            return caps != null && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (Exception e) {
+            return true;
         }
     }
 
@@ -1035,7 +1064,15 @@ public final class MainActivity extends AppCompatActivity {
         public void reloadOnline() {
             runOnUiThread(() -> {
                 if (webView != null) {
-                    webView.loadUrl(START_URL);
+                    triedCachedOffline = false;
+                    if (isDeviceOnline()) {
+                        webView.getSettings().setCacheMode(WebSettings.LOAD_DEFAULT);
+                        webView.loadUrl(START_URL);
+                    } else {
+                        triedCachedOffline = true;
+                        webView.getSettings().setCacheMode(WebSettings.LOAD_CACHE_ELSE_NETWORK);
+                        webView.loadUrl(OFFLINE_APP_URL);
+                    }
                 }
             });
         }

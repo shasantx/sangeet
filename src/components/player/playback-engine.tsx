@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePlayerStore } from "@/store/player-store";
 import { useLibraryStore } from "@/store/library-store";
 import { useToastStore } from "@/store/toast-store";
@@ -59,6 +59,8 @@ export function PlaybackEngine() {
   const spuriousPauseCountRef = useRef<number>(0);
   const lastSpuriousPauseAtRef = useRef<number>(0);
   const androidSyncedTrackIdRef = useRef<string | null>(null);
+  const androidIframeFallbackRef = useRef<string | null>(null);
+  const [androidIframeTrackId, setAndroidIframeTrackId] = useState<string | null>(null);
   const aacSourceRef = useRef<PreparedAudioSource | null>(null);
   const [audioFormat] = useAudioFormat();
   const nextQueuedTrack = usePlayerStore((s) => s.queue[0]);
@@ -291,7 +293,33 @@ export function PlaybackEngine() {
           }));
         }
       } else if (type === "error" && payload) {
-        store.setPlaybackError(payload);
+        if (payload === "fallback_iframe") {
+          const tid = store.currentTrack?.id;
+          if (tid) {
+            androidIframeFallbackRef.current = tid;
+            setAndroidIframeTrackId(tid);
+            store.setPlaybackError(null);
+            store.setIsBuffering(true);
+            try {
+              bridge.pause?.();
+            } catch {}
+            if (readyRef.current && playerRef.current) {
+              loadedVideoIdRef.current = tid;
+              hasEnteredPlayingRef.current = false;
+              loadGraceUntilRef.current = Date.now() + 3000;
+              try {
+                playerRef.current.loadVideoById?.({ videoId: tid, startSeconds: 0 });
+              } catch {
+                store.setIsBuffering(false);
+                store.setPlaybackError("Could not start fallback playback on Android.");
+              }
+            }
+          } else {
+            store.setPlaybackError("Could not start audio playback on Android.");
+          }
+        } else {
+          store.setPlaybackError(payload);
+        }
       }
     };
 
@@ -460,8 +488,9 @@ export function PlaybackEngine() {
   }, [isBuffering, isPlaying, currentTrack, trackLoadNonce, isAudioElementTrack]);
 
   // Mount YouTube IFrame API inside a 200x200 viewport-safe container (prevents Chrome/YT instant-pause)
+  // On Android, only mount when native ExoPlayer explicitly triggers fallback_iframe.
   useEffect(() => {
-    if (getAndroidBridge()) return; // Native Android uses Media3 ExoPlayer directly
+    if (getAndroidBridge() && !androidIframeTrackId) return;
     let disposed = false;
 
     const initPlayer = () => {
@@ -665,7 +694,7 @@ export function PlaybackEngine() {
       aacSourceRef.current = null;
       revokeAllOfflineObjectUrls();
     };
-  }, []);
+  }, [androidIframeTrackId]);
 
   // Tell the Android app which YouTube stream to prefer (native AAC vs original/highest bitrate).
   useEffect(() => {
@@ -700,9 +729,16 @@ export function PlaybackEngine() {
 
     useLibraryStore.getState().recordPlay(currentTrack);
 
-    // Stop any AAC streaming session from the previous track.
+    // Stop any AAC streaming session or previous Android iframe fallback from the previous track.
     aacSourceRef.current?.dispose();
     aacSourceRef.current = null;
+    if (androidIframeFallbackRef.current && androidIframeFallbackRef.current !== currentTrack.id) {
+      androidIframeFallbackRef.current = null;
+      setAndroidIframeTrackId(null);
+      try {
+        playerRef.current?.pauseVideo?.();
+      } catch {}
+    }
 
     const bridge = getAndroidBridge();
 
@@ -1030,7 +1066,7 @@ export function PlaybackEngine() {
     }
 
     const bridge = getAndroidBridge();
-    if (bridge) {
+    if (bridge && androidIframeFallbackRef.current !== currentTrack.id) {
       if (isPlaying) {
         if (loadedVideoIdRef.current !== currentTrack.id) {
           loadedVideoIdRef.current = currentTrack.id;
@@ -1083,7 +1119,7 @@ export function PlaybackEngine() {
       audioRef.current.volume = muted ? 0 : volume / 100;
     }
     const bridge = getAndroidBridge();
-    if (bridge) {
+    if (bridge && androidIframeFallbackRef.current !== currentTrack?.id) {
       bridge.setVolume?.(muted ? 0 : volume / 100);
       return;
     }

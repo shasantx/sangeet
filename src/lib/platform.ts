@@ -97,6 +97,7 @@ export interface SangeetDesktopBridge {
   platform?: string;
   setSystemTheme?: (theme: string) => void;
   scanLocalAudio?: () => Promise<ScannedDeviceTrack[]>;
+  readLocalAudio?: (path: string) => Promise<ArrayBuffer | Uint8Array>;
   downloadAudioTrack?: (payload: {
     trackId: string;
     url: string;
@@ -104,6 +105,7 @@ export interface SangeetDesktopBridge {
     artist: string;
     filename: string;
   }) => Promise<{ ok: boolean; path?: string; sizeBytes?: number; error?: string }>;
+  cancelAudioDownload?: (trackId: string) => Promise<boolean>;
   /** Saves already-converted audio bytes (e.g. AAC .m4a) into Music/Sangeet. */
   saveAudioBytes?: (
     meta: { trackId: string; filename: string },
@@ -114,6 +116,20 @@ export interface SangeetDesktopBridge {
   minimizeWindow?: () => Promise<void>;
   toggleMaximizeWindow?: () => Promise<void>;
   closeWindow?: () => Promise<void>;
+  startDragging?: () => Promise<void>;
+  moveDesktopPet?: (dx: number, dy: number) => Promise<void>;
+  openDesktopPet?: () => Promise<void>;
+  closeDesktopPet?: () => Promise<void>;
+  setDesktopPetState?: (state: DesktopPetState) => Promise<void>;
+  getDesktopPetState?: () => Promise<DesktopPetState>;
+  desktopPetControl?: (action: "play_pause" | "previous" | "next") => Promise<void>;
+}
+
+export interface DesktopPetState {
+  title: string;
+  artist: string;
+  hasTrack: boolean;
+  isPlaying: boolean;
 }
 
 declare global {
@@ -242,6 +258,8 @@ export function getWindowsBridge(): SangeetDesktopBridge | null {
       },
       scanLocalAudio: () =>
         tauriInvoke<ScannedDeviceTrack[]>("scan_local_audio"),
+      readLocalAudio: (path) =>
+        tauriInvoke<ArrayBuffer | Uint8Array>("read_local_audio", { path }),
       downloadAudioTrack: (payload) =>
         tauriInvoke<{
           ok: boolean;

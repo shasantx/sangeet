@@ -444,6 +444,9 @@ export const useOfflineStore = create<OfflineState>((set, get) => ({
   },
 
   downloadTrackOneClick: async (track) => {
+    if (get().downloads[track.id]?.status === "downloading") {
+      return false;
+    }
     const android = getAndroidBridge();
     const win = getWindowsBridge();
 
@@ -454,92 +457,154 @@ export const useOfflineStore = create<OfflineState>((set, get) => ({
           .replace(/[<>:"/\\|?*]+/g, "")
           .trim();
         set((s) => ({
+          error: null,
           downloads: {
             ...s.downloads,
-            [track.id]: { track, progress: 15, status: "downloading" }
+            [track.id]: {
+              track,
+              progress: 0,
+              status: "downloading",
+              receivedBytes: 0,
+              totalBytes: 0
+            }
           }
         }));
         const absUrl = track.streamUrl.startsWith("http")
           ? track.streamUrl
           : `${window.location.origin}${track.streamUrl}`;
-        const setWinProgress = (progress: number) =>
+        const setWinProgress = (
+          progress: number,
+          receivedBytes?: number,
+          totalBytes?: number
+        ) =>
           set((s) => {
             const cur = s.downloads[track.id];
             if (!cur || cur.status !== "downloading") return s;
-            return { downloads: { ...s.downloads, [track.id]: { ...cur, progress } } };
+            return {
+              downloads: {
+                ...s.downloads,
+                [track.id]: {
+                  ...cur,
+                  progress: Math.max(0, Math.min(99, progress)),
+                  ...(receivedBytes !== undefined ? { receivedBytes } : {}),
+                  ...(totalBytes !== undefined ? { totalBytes } : {})
+                }
+              }
+            };
           });
 
-        let res: Awaited<ReturnType<NonNullable<typeof win.downloadAudioTrack>>> | null =
-          null;
-        // AAC mode: keep native AAC as-is, otherwise convert on-device, then save via the Rust bridge.
-        if (getPreferredAudioFormat() === "aac" && typeof win.saveAudioBytes === "function") {
-          try {
-            const fetched = await fetch(absUrl);
-            if (fetched.ok) {
-              setWinProgress(55);
-              const converted = await convertBlobToAac(await fetched.blob(), (f) =>
-                setWinProgress(55 + Math.round(f * 40))
-              );
-              res = await win.saveAudioBytes(
-                {
-                  trackId: track.id,
-                  filename: `${safeName || track.id}.${converted.extension}`
-                },
-                new Uint8Array(await converted.blob.arrayBuffer())
-              );
+        const w = window as unknown as {
+          __sangeetDesktopDownloadProgress?: (info: {
+            trackId?: string;
+            receivedBytes?: number;
+            totalBytes?: number;
+          }) => void;
+        };
+        const prevProgressHandler = w.__sangeetDesktopDownloadProgress;
+        w.__sangeetDesktopDownloadProgress = (info) => {
+          prevProgressHandler?.(info);
+          if (info?.trackId !== track.id) return;
+          const rx = Number(info.receivedBytes) || 0;
+          const total = Number(info.totalBytes) || 0;
+          const pct = total > 0 ? Math.round((rx / total) * 95) : rx > 0 ? 35 : 5;
+          setWinProgress(pct, rx, total);
+        };
+
+        try {
+          let res: Awaited<ReturnType<NonNullable<typeof win.downloadAudioTrack>>> | null =
+            null;
+          // AAC mode: keep native AAC as-is, otherwise convert on-device, then save via the Rust bridge.
+          if (getPreferredAudioFormat() === "aac" && typeof win.saveAudioBytes === "function") {
+            try {
+              const fetched = await fetch(absUrl);
+              if (fetched.ok) {
+                setWinProgress(55);
+                const converted = await convertBlobToAac(await fetched.blob(), (f) =>
+                  setWinProgress(55 + Math.round(f * 40))
+                );
+                res = await win.saveAudioBytes(
+                  {
+                    trackId: track.id,
+                    filename: `${safeName || track.id}.${converted.extension}`
+                  },
+                  new Uint8Array(await converted.blob.arrayBuffer())
+                );
+              }
+            } catch {
+              res = null;
             }
-          } catch {
-            res = null;
           }
-        }
-        if (!res?.ok) {
-          res = await win.downloadAudioTrack({
-            trackId: track.id,
-            url: absUrl,
-            title: track.title,
-            artist: track.artist,
-            filename: `${safeName || track.id}.mp3`
-          });
-        }
-        if (res?.ok) {
-          const existing = readNativeOfflineCatalog().filter(
-            (e) => e.id !== track.id
-          );
-          const updated = [
-            {
-              id: track.id,
-              track: { ...track, source: "offline" as const },
-              sizeBytes: res.sizeBytes || 0,
-              path: res.path,
-              savedAt: Date.now()
-            },
-            ...existing
-          ];
-          writeNativeOfflineCatalog(updated);
+          if (!res?.ok) {
+            res = await win.downloadAudioTrack({
+              trackId: track.id,
+              url: absUrl,
+              title: track.title,
+              artist: track.artist,
+              filename: `${safeName || track.id}.mp3`
+            });
+          }
+          if (res?.ok) {
+            const existing = readNativeOfflineCatalog().filter(
+              (e) => e.id !== track.id
+            );
+            const updated = [
+              {
+                id: track.id,
+                track: { ...track, source: "offline" as const },
+                sizeBytes: res.sizeBytes || 0,
+                path: res.path,
+                savedAt: Date.now()
+              },
+              ...existing
+            ];
+            writeNativeOfflineCatalog(updated);
+            set((s) => ({
+              downloads: {
+                ...s.downloads,
+                [track.id]: {
+                  track,
+                  progress: 100,
+                  status: "completed",
+                  receivedBytes: res.sizeBytes || 0,
+                  totalBytes: res.sizeBytes || 0
+                }
+              },
+              nativeItems: updated
+            }));
+            if (typeof window !== "undefined") {
+              window.setTimeout(() => {
+                set((s) => {
+                  if (s.downloads[track.id]?.status !== "completed") return s;
+                  const nextDownloads = { ...s.downloads };
+                  delete nextDownloads[track.id];
+                  return { downloads: nextDownloads };
+                });
+              }, 3500);
+            }
+            return true;
+          }
+          throw new Error(res?.error || "Download failed.");
+        } catch (err) {
+          const message = err instanceof Error ? err.message : "Download failed.";
           set((s) => ({
+            error: message,
             downloads: {
               ...s.downloads,
               [track.id]: {
                 track,
-                progress: 100,
-                status: "completed",
-                receivedBytes: res.sizeBytes || 0,
-                totalBytes: res.sizeBytes || 0
+                progress: 0,
+                status: "error",
+                error: message
               }
-            },
-            nativeItems: updated
+            }
           }));
-          if (typeof window !== "undefined") {
-            window.setTimeout(() => {
-              set((s) => {
-                if (s.downloads[track.id]?.status !== "completed") return s;
-                const nextDownloads = { ...s.downloads };
-                delete nextDownloads[track.id];
-                return { downloads: nextDownloads };
-              });
-            }, 3500);
+          return false;
+        } finally {
+          if (prevProgressHandler) {
+            w.__sangeetDesktopDownloadProgress = prevProgressHandler;
+          } else {
+            delete w.__sangeetDesktopDownloadProgress;
           }
-          return true;
         }
       }
       return get().downloadPermittedTrack(track);
@@ -565,46 +630,23 @@ export const useOfflineStore = create<OfflineState>((set, get) => ({
       });
     }
 
-    // Native Windows 1-click download: match streamable audio & save to Music/Sangeet
+    // Windows Desktop: only download tracks with a verified downloadable stream (never substitute unrelated Audius tracks)
     if (win) {
+      const message =
+        "Direct download isn't available for this track. Only verified downloadable streams can be saved on Windows.";
       set((s) => ({
-        error: null,
+        error: message,
         downloads: {
           ...s.downloads,
-          [track.id]: { track, progress: 10, status: "downloading" }
+          [track.id]: {
+            track,
+            progress: 0,
+            status: "error",
+            error: message
+          }
         }
       }));
-      try {
-        const searchRes = await fetch(
-          `/api/audius/search?q=${encodeURIComponent(`${track.title} ${track.artist}`)}&limit=3`
-        );
-        const searchData = searchRes.ok ? await searchRes.json() : null;
-        const match: Track | undefined = Array.isArray(searchData?.tracks)
-          ? searchData.tracks[0]
-          : undefined;
-        if (match?.streamUrl) {
-          return get().downloadTrackOneClick({
-            ...track,
-            streamUrl: match.streamUrl,
-            downloadable: true
-          });
-        }
-        throw new Error("No direct downloadable stream available for this track.");
-      } catch (err) {
-        set((s) => ({
-          downloads: {
-            ...s.downloads,
-            [track.id]: {
-              track,
-              progress: 0,
-              status: "error",
-              error:
-                err instanceof Error ? err.message : "Download failed."
-            }
-          }
-        }));
-        return false;
-      }
+      return false;
     }
 
     return get().downloadPermittedTrack(track);
@@ -811,6 +853,7 @@ export const useOfflineStore = create<OfflineState>((set, get) => ({
   cancelDownload: (trackId) => {
     controllers.get(trackId)?.abort();
     controllers.delete(trackId);
+    void getWindowsBridge()?.cancelAudioDownload?.(trackId).catch(() => {});
     set((s) => {
       const next = { ...s.downloads };
       delete next[trackId];

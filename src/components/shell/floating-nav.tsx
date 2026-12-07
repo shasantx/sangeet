@@ -212,10 +212,11 @@ export function FloatingNav() {
   return (
     <div
       className={cn(
-        "sangeet-glass-navbar pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center pl-[max(14px,env(safe-area-inset-left))] pr-[max(14px,env(safe-area-inset-right))] pb-[max(14px,env(safe-area-inset-bottom))] transition-opacity duration-200 md:hidden",
-        theme === "dark" ? "stage-tone-dark" : "stage-tone-light",
-        isSearching &&
-          "sangeet-nav-searching bg-gradient-to-t from-encore-shell/95 via-encore-shell/80 to-transparent pt-3"
+        "sangeet-glass-navbar pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center pl-[max(12px,env(safe-area-inset-left))] pr-[max(12px,env(safe-area-inset-right))] pt-6 pb-[max(12px,env(safe-area-inset-bottom))] transition-opacity duration-200 md:hidden",
+        theme === "dark"
+          ? "stage-tone-dark bg-gradient-to-t from-black via-black/85 to-transparent"
+          : "stage-tone-light bg-gradient-to-t from-encore-shell via-encore-shell/85 to-transparent",
+        isSearching && "sangeet-nav-searching pt-8"
       )}
       aria-label="Primary navigation"
       onKeyDown={handleKeyDown}
@@ -223,7 +224,7 @@ export function FloatingNav() {
     >
       <div
         ref={navWrapRef}
-        className="pointer-events-auto flex w-full max-w-[430px] min-w-0 items-center justify-center gap-2"
+        className="pointer-events-auto flex w-full max-w-[390px] min-w-0 items-center justify-center gap-2"
       >
         <div className="min-w-0 flex-1">
           <GlassTabBar

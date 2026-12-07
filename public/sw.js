@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "sangeet-v2-";
-const CACHE_NAME = `${CACHE_PREFIX}shell-3`;
+const CACHE_NAME = `${CACHE_PREFIX}shell-4`;
 
 const SHELL_URLS = [
   "/offline.html",
@@ -167,6 +167,10 @@ self.addEventListener("fetch", (event) => {
         .catch(async () => {
           const pagesCache = await caches.open(CACHE_NAME);
           if (!url.pathname.startsWith("/auth")) {
+            if (url.pathname === "/" || url.pathname === "/home") {
+              const offlineApp = await pagesCache.match("/offline");
+              if (offlineApp) return offlineApp;
+            }
             const exact = await pagesCache.match(request);
             if (exact) return exact;
             const byPath = await pagesCache.match(url.pathname);

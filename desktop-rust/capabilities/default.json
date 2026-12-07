@@ -1,7 +1,7 @@
 {
   "identifier": "default",
   "description": "Default capabilities for Sangeet Rust desktop app (allows IPC & window controls on hosted Sangeet web origins)",
-  "windows": ["main"],
+  "windows": ["main", "desktop-pet"],
   "remote": {
     "urls": [
       "https://sangeet.shasant.xyz/*",

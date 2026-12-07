@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { Pause, Play } from "lucide-react";
 import type { Track } from "@/types/music";
 import { TrackArtwork } from "@/components/music/track-artwork";
@@ -12,17 +13,17 @@ interface MediaCardProps {
   rounded?: "square" | "circle";
 }
 
-export function MediaCard({
+export const MediaCard = memo(function MediaCard({
   track,
   contextQueue,
   rounded = "square"
 }: MediaCardProps) {
-  const currentTrack = usePlayerStore((s) => s.currentTrack);
-  const isPlaying = usePlayerStore((s) => s.isPlaying);
+  const isCurrent = usePlayerStore((s) => s.currentTrack?.id === track.id);
+  const isPlaying = usePlayerStore(
+    (s) => s.currentTrack?.id === track.id && s.isPlaying
+  );
   const playTrack = usePlayerStore((s) => s.playTrack);
   const togglePlay = usePlayerStore((s) => s.togglePlay);
-
-  const isCurrent = currentTrack?.id === track.id;
 
   const handlePlay = () => {
     if (isCurrent) {
@@ -101,4 +102,4 @@ export function MediaCard({
       </p>
     </button>
   );
-}
+});
